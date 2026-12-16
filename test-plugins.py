@@ -5,11 +5,43 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 
 def run(root, *args, **env):
     subprocess.run(args, cwd=root, env={**os.environ, **env}, check=True)
+
+
+def check_extended(template, server):
+    """Run only against a candidate host, never the pinned legacy baseline."""
+    manifest = template / "clock.toml"
+    policy = """id = "clock"
+version = "1.0.0"
+protocol = "0.3.0"
+kinds = ["example.clock"]
+[execution."example.clock"]
+automatic_retry = false
+requires = ["clock"]
+"""
+    manifest.write_text(policy.replace("false", "true"))
+    pack = [server, "plugin", "pack", "--manifest", manifest, "--component",
+            "plugin.wasm", "--output", "clock.wormation-plugin"]
+    rejected = subprocess.run(pack, cwd=template, capture_output=True, text=True)
+    if not rejected.returncode or "execution policies" not in rejected.stderr:
+        raise SystemExit(f"Retry policy mismatch was not rejected: {rejected}")
+    manifest.write_text(policy)
+    run(template, *pack)
+    (template / "clock-items.json").write_text("[{}]")
+    before = time.time_ns() // 1_000_000
+    result = subprocess.check_output(
+        [server, "plugin", "test", "clock.wormation-plugin", "--items", "clock-items.json"],
+        cwd=template, text=True)
+    after = time.time_ns() // 1_000_000
+    ms = json.loads(result[result.index("{\n"):])["main"][0]["ms"]
+    if not before <= ms <= after:
+        raise SystemExit("Guest time did not come from this invocation")
+    print(f"Verified {template.name} policy rejection and execution clock", flush=True)
 
 
 dist = Path("dist").resolve()
@@ -87,3 +119,5 @@ with tempfile.TemporaryDirectory() as temp:
         if "export wormation:node/node@0.3.0" not in wit or "import wormation:node/host@0.3.0" not in wit:
             raise SystemExit(f"Wrong extended component contract: {language}")
         print(f"Verified {language} 0.3.0 component", flush=True)
+        if os.getenv("WORMATION_TEST_V3") == "1" or release["extensions"]["wit-v3"]["server"]:
+            check_extended(template, server)
