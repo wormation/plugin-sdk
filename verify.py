@@ -51,6 +51,10 @@ def verify():
         else:
             with tarfile.open(path) as archive:
                 actual = archive.extractfile(member).read()
+                if name.endswith(".crate"):
+                    vcs = json.load(archive.extractfile(f"{prefix}/.cargo_vcs_info.json"))
+                    require(vcs["git"]["sha1"] == info["revision"]
+                            and not vcs["git"].get("dirty"), "Stale or dirty crate")
         require(actual == wit, f"Contract drift in {name}")
         info["files"][name] = hashlib.sha256(path.read_bytes()).hexdigest()
     (dist / "release.json").write_text(json.dumps(info, indent=2) + "\n")

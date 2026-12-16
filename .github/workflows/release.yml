@@ -34,6 +34,7 @@ jobs:
         run: |
           rustup toolchain install 1.99.0 --profile minimal --target wasm32-unknown-unknown
           cargo publish --locked --dry-run
+          cargo package --locked
           cargo check --locked --features guest --target wasm32-unknown-unknown
           uv build
           uvx twine check dist/*.whl dist/*.tar.gz
