@@ -40,6 +40,7 @@ jobs:
           uvx twine check dist/*.whl dist/*.tar.gz
           uv run --isolated --no-project --with dist/*.whl python -I -c 'import wormation_plugin_sdk as s; assert (s.wit_path() / "node.wit").is_file()'
           npm pack --pack-destination dist
+          npm publish ./dist/*.tgz --access public --dry-run
           cp target/package/*.crate dist/
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             python3 verify.py "$GITHUB_REF_NAME"
@@ -102,7 +103,7 @@ jobs:
             export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
             echo "//registry.npmjs.org/:_authToken=\${NPM_TOKEN}" > "$NPM_CONFIG_USERCONFIG"
           fi
-          npm publish dist/*.tgz --access public --provenance
+          npm publish ./dist/*.tgz --access public --provenance
       - if: matrix.registry == 'pypi'
         run: |
           mkdir python-dist
