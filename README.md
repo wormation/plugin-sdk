@@ -30,10 +30,12 @@ against the intended server before releasing a new plugin version.
 
 ## Opt in to the 0.3.0 preview
 
-The candidate SDK includes a separate `wit-v3/node.wit` (`plugin-v3` world).
-Use only with a compatible development host. The released 0.26/0.27 hosts
-support the default API only. Tagged publication requires a tested host for
-each contract in `compatibility.json`.
+SDK 0.2.0 adds `wit-v3/node.wit` (`plugin-v3` world) as an opt-in API.
+The default world remains compatible with SDK 0.1.1. Released 0.26/0.27
+hosts support the default API only. The extended `server` entry in
+`compatibility.json` is the tested Wormation commit, not a released version.
+CI builds that revision with the packaged crate and runs all three languages
+against both worlds. Upgrade and drain workers before activating 0.3.0.
 
 - Rust: enable `guest-v3`, import `guest_v3` and call
   `guest_v3::export_v3!(MyNode with_types_in guest_v3)`. Host builds use `WIT_V3_PATH`.
@@ -49,10 +51,19 @@ outcomes; stop on the first failure unless `collect-item-errors` is true.
 Declare `batch` for a single `main` input with at most one preflight and
 one request per item. The host calls `execute` on the same instance for
 windows of up to 15 items. Use `batch.offset + local_index` for rendering
-and outcomes and `batch.total` for preflight checks. Skip requests for zero
-items. Keep preflight results in instance memory; run preflight only at
+and outcomes and `batch.total` for preflight checks. Empty input allows one
+preflight and no item requests. Keep preflight results in instance memory; run preflight only at
 offset zero. The execution shares one deadline, fuel and output budget.
 The preview rejects more than 1,024 items before invoking the guest.
+
+`binary-download` and `binary-upload` operate on run-local references, not
+guest file buffers. Return downloaded references as `binary` on an output
+item. Upload only an original item's `binary.id`, with its source port and
+index. `approval` sends one notification for the configured Approval node;
+put `{"$approval":"approve"}` and `{"$approval":"reject"}` in the JSON
+payload as button ID placeholders. The host owns the signed callbacks.
+Transfers and notifications need explicit per-kind grants and cannot use
+batch mode. Uploads and notifications must disable automatic retry.
 
 ## Maintain and release
 

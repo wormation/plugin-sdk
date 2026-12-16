@@ -36,6 +36,10 @@ def verify():
                 and f'world {spec["world"]} {{'.encode() in wit, f"Unexpected contract: {file}")
         if len(sys.argv) > 1:
             require(spec["server"], f"Missing verified host for {file}")
+            if folder == "wit-v3":
+                require(spec["server"] == info["repositories"]["wormation"]
+                        and re.fullmatch("[0-9a-f]{40}", spec["server"]),
+                        "Extended host must match the pinned interoperability checkout")
         contracts[file] = wit
     info["version"] = version
     info["revision"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
