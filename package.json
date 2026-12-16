@@ -1,6 +1,6 @@
 {
   "name": "@wormation/plugin-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Wormation JavaScript WASM guest bindings and WIT contract",
   "license": "MIT",
   "repository": "github:wormation/plugin-sdk",

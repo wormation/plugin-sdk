@@ -1,8 +1,8 @@
 # Wormation plugin SDK
 
 One `wit/node.wit` defines the `plugin` world for Rust, JavaScript and Python.
-[SDK 0.1.0](https://github.com/wormation/plugin-sdk/releases/tag/v0.1.0)
-targets `wormation:node@0.2.0` on Wormation 0.26.0.
+[SDK 0.1.1](https://github.com/wormation/plugin-sdk/releases/tag/v0.1.1)
+uses the same `wormation:node@0.2.0` contract as 0.1.0 on Wormation 0.26.0.
 The host also reads old `rustmation:node@0.2.0` components. Build new guests
 with the current namespace. SDK, host and installed plugin versions are distinct.
 
