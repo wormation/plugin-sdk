@@ -96,14 +96,20 @@ jobs:
         with:
           node-version: 26.0.0
       - if: matrix.registry == 'npm'
+        run: npm install --global npm@11.19.0
+      - name: Stage initial npm release or publish using trusted publishing
+        if: matrix.registry == 'npm'
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [[ -n "$NPM_TOKEN" ]]; then
             export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
             echo "//registry.npmjs.org/:_authToken=\${NPM_TOKEN}" > "$NPM_CONFIG_USERCONFIG"
+            npm stage publish ./dist/*.tgz --access public --provenance
+            echo 'npm staged only: verify the tarball against release.json and approve with 2FA.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            npm publish ./dist/*.tgz --access public --provenance
           fi
-          npm publish ./dist/*.tgz --access public --provenance
       - if: matrix.registry == 'pypi'
         run: |
           mkdir python-dist

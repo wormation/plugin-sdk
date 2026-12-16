@@ -53,9 +53,13 @@ Before tagging, protect `v*` tags and restrict the `crates-io`, `npm` and
 `pypi` environments to protected release tags. Verify all names and rights:
 
 1. Configure a narrowly scoped `CARGO_REGISTRY_TOKEN` for crates.io.
-2. Verify public publishing in the `wormation` npm organization. Use an
-   environment `NPM_TOKEN` for bootstrap if needed, then configure a trusted
-   publisher and remove the token.
+2. For the first npm release, set `NPM_TOKEN` in the `npm` environment to a
+   short-lived **stage-only** token scoped to `@wormation`. With this secret
+   the job stages the tarball; success does not mean it is public. Inspect
+   `npm stage list @wormation/plugin-sdk`, download the candidate with
+   `npm stage download <stage-id>` and compare its SHA-256 to `release.json`.
+   Approve with `npm stage approve <stage-id>` using 2FA. Revoke the token,
+   delete the secret and configure trusted publishing before the next release.
 3. Configure the PyPI pending trusted publisher for `wormation-plugin-sdk`.
    Both trusted publishers use owner `wormation`, repository `plugin-sdk`,
    workflow `release.yml` and the matching environment above.
