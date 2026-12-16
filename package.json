@@ -1,0 +1,14 @@
+{
+  "name": "@wormation/plugin-sdk",
+  "version": "0.1.0",
+  "description": "Wormation JavaScript WASM guest bindings and WIT contract",
+  "license": "MIT",
+  "repository": "github:wormation/plugin-sdk",
+  "type": "module",
+  "files": ["javascript", "wit"],
+  "exports": {
+    ".": { "types": "./javascript/guest.d.ts", "default": "./javascript/guest.js" },
+    "./build": "./javascript/build.js"
+  },
+  "publishConfig": { "access": "public" }
+}

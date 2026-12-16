@@ -1,0 +1,15 @@
+[package]
+name = "wormation-plugin-sdk"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Wormation plugin WIT contract and optional WASM guest bindings"
+repository = "https://github.com/wormation/plugin-sdk"
+include = ["src/**", "wit/**", "LICENSE", "README.md"]
+
+[dependencies]
+serde_json = { version = "1", optional = true }
+wit-bindgen = { version = "=0.64.0", default-features = false, features = ["macros", "realloc", "std"], optional = true }
+
+[features]
+guest = ["dep:wit-bindgen", "dep:serde_json"]
