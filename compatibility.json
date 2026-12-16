@@ -4,9 +4,9 @@
   "sha256": "35bea18addee1918fe5989da39200d59742a9d8e3421789ea64be78e2ff6af99",
   "server": "0.26.0",
   "repositories": {
-    "wormation": "8e04c6872d5ca1c124c4f6edee629e206de82765",
-    "plugin-hello-rust": "47eb8e82bed38965380d4639d2d7ba5349d512e4",
-    "plugin-hello-javascript": "2f95553baadcbc0355d510d08d86c7c1b629dc93",
-    "plugin-hello-python": "88c8230493561d80eaf1b90aa6b4184704eeb95a"
+    "wormation": "304b58eff2be6e082d90af53d7b266fe4eea0f4f",
+    "plugin-hello-rust": "df7c17eba41a3e3bf831a437cefa2e60818ff571",
+    "plugin-hello-javascript": "8b47cb882b69b8a99fd7981637a1fea3d7e8a028",
+    "plugin-hello-python": "a04f7d86de6ee5d922a644558b1ffb29e265bb77"
   }
 }

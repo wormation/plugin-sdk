@@ -40,10 +40,10 @@ jobs:
           uvx twine check dist/*.whl dist/*.tar.gz
           uv run --isolated --no-project --with dist/*.whl python -I -c 'import wormation_plugin_sdk as s; assert (s.wit_path() / "node.wit").is_file()'
           npm pack --pack-destination dist
-          npm publish ./dist/*.tgz --access public --dry-run
           cp target/package/*.crate dist/
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             python3 verify.py "$GITHUB_REF_NAME"
+            npm publish ./dist/*.tgz --access public --dry-run
           else
             python3 verify.py
           fi
