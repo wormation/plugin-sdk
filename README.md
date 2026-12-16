@@ -1,6 +1,6 @@
 # Wormation plugin SDK
 
-One `wit/node.wit` defines the `plugin` world for Rust, JavaScript and Python.
+`wit/node.wit` defines the default `plugin` world for Rust, JavaScript and Python.
 [SDK 0.1.1](https://github.com/wormation/plugin-sdk/releases/tag/v0.1.1)
 uses the same `wormation:node@0.2.0` contract as 0.1.0 on Wormation 0.26.0.
 The host also reads old `rustmation:node@0.2.0` components. Build new guests
@@ -28,10 +28,28 @@ See the [Rust](https://github.com/wormation/plugin-hello-rust),
 Upgrade the exact dependency and lockfile together, rebuild and run `python3 check.py`
 against the intended server before releasing a new plugin version.
 
+## Opt in to the 0.3.0 preview
+
+The candidate SDK includes a separate `wit-v3/node.wit` (`plugin-v3` world).
+Use only with a compatible development host. The released 0.26/0.27 hosts
+support the default API only. Tagged publication requires a tested host for
+each contract in `compatibility.json`.
+
+- Rust: enable `guest-v3`, import `guest_v3` and call
+  `guest_v3::export_v3!(MyNode with_types_in guest_v3)`. Host builds use `WIT_V3_PATH`.
+- JavaScript: import from `@wormation/plugin-sdk/v3` and use `witV3Path`
+  from `@wormation/plugin-sdk/build` with `--world-name plugin-v3`.
+- Python: import from `wormation_plugin_sdk.v3.guest`, use `wit_v3_path()`
+  with `-w plugin-v3`, and select only `v3/stubs` for editor completion.
+
+Declare retry policy and required capabilities per kind. Only use host
+operations during execution. Supply source port and original index on item
+outcomes; stop on the first failure unless `collect-item-errors` is true.
+
 ## Maintain and release
 
 Use Rust 1.99.0 (including `wasm32-unknown-unknown`), wasm-tools 1.264.0,
-Node 26, Python 3.11+ and uv. Edit only `wit/node.wit`, then run
+Node 26, Python 3.11+ and uv. Edit the appropriate WIT source, then run
 `python3 generate.py` and review the generated files. Commit the new digest
 and tested revisions in `compatibility.json`. A breaking public API in any
 language requires a major release; use minor for additions and patch for fixes.

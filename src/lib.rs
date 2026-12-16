@@ -7,6 +7,22 @@
 /// Path of the WIT package, relative to this crate.
 pub const WIT_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/wit");
 
+/// Opt-in execution capabilities, separate from the stable 0.2.0 directory.
+pub const WIT_V3_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/wit-v3");
+
+#[cfg(feature = "guest-v3")]
+pub mod guest_v3 {
+    wit_bindgen::generate!({
+        path: "wit-v3",
+        world: "plugin-v3",
+        pub_export_macro: true,
+        export_macro_name: "export_v3",
+        generate_all,
+    });
+
+    pub use wormation::node::{host, types::*};
+}
+
 #[cfg(feature = "guest")]
 pub mod guest {
     wit_bindgen::generate!({

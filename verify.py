@@ -27,10 +27,16 @@ def verify():
         require(sys.argv[1] == f"v{version}", "Tag does not match SDK version")
     require(rust["name"] == py["name"] == "wormation-plugin-sdk"
             and js["name"] == "@wormation/plugin-sdk", "Unexpected registry name")
-    wit = Path("wit/node.wit").read_bytes()
-    require(hashlib.sha256(wit).hexdigest() == info["sha256"]
-            and wit.startswith(f'package {info["wit"]};'.encode())
-            and f'world {info["world"]} {{'.encode() in wit, "Unexpected WIT contract")
+    contracts = {}
+    for folder, spec in {"wit": info, **info["extensions"]}.items():
+        file = f"{folder}/node.wit"
+        wit = Path(file).read_bytes()
+        require(hashlib.sha256(wit).hexdigest() == spec["sha256"]
+                and wit.startswith(f'package {spec["wit"]};'.encode())
+                and f'world {spec["world"]} {{'.encode() in wit, f"Unexpected contract: {file}")
+        if len(sys.argv) > 1:
+            require(spec["server"], f"Missing verified host for {file}")
+        contracts[file] = wit
     info["version"] = version
     info["revision"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     info["packages"] = {"crates.io": rust["name"], "npm": js["name"], "PyPI": py["name"]}
@@ -44,18 +50,17 @@ def verify():
     }
     for name, prefix in paths.items():
         path = dist / name
-        member = f"{prefix}/wit/node.wit"
         if name.endswith(".whl"):
             with zipfile.ZipFile(path) as archive:
-                actual = archive.read(member)
+                actual = {f: archive.read(f"{prefix}/{f}") for f in contracts}
         else:
             with tarfile.open(path) as archive:
-                actual = archive.extractfile(member).read()
+                actual = {f: archive.extractfile(f"{prefix}/{f}").read() for f in contracts}
                 if name.endswith(".crate"):
                     vcs = json.load(archive.extractfile(f"{prefix}/.cargo_vcs_info.json"))
                     require(vcs["git"]["sha1"] == info["revision"]
                             and not vcs["git"].get("dirty"), "Stale or dirty crate")
-        require(actual == wit, f"Contract drift in {name}")
+        require(actual == contracts, f"Contract drift in {name}")
         info["files"][name] = hashlib.sha256(path.read_bytes()).hexdigest()
     (dist / "release.json").write_text(json.dumps(info, indent=2) + "\n")
 

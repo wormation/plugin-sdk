@@ -1,0 +1,124 @@
+package wormation:node@0.3.0;
+
+interface types {
+    type json = string;
+    enum capability {
+        clock,
+        expressions,
+        http,
+        binary-download,
+        binary-upload,
+        approval,
+    }
+
+    record descriptor {
+        kind: string,
+        display-name: string,
+        category: string,
+        description: string,
+        icon: string,
+        inputs: list<string>,
+        outputs: list<string>,
+        dynamic-outputs: bool,
+        config-schema: json,
+        /// Immutable per exported kind, never a workflow parameter.
+        automatic-retry: bool,
+        /// Requirements, not grants. Must match the signed manifest.
+        requires: list<capability>,
+    }
+
+    record port-items {
+        port: string,
+        /// A JSON array of objects.
+        items: json,
+    }
+
+    record context {
+        node-id: string,
+        run-id: string,
+        run-input: json,
+        config: json,
+        inputs: list<port-items>,
+        resumed: bool,
+        collect-item-errors: bool,
+    }
+
+    record source {
+        port: string,
+        /// Zero-based index within the original input port.
+        index: u32,
+    }
+
+    record output-item {
+        port: string,
+        item: json,
+        origin: option<source>,
+    }
+
+    record item-error {
+        origin: source,
+        message: string,
+    }
+
+    variant outcome {
+        item(output-item),
+        failure(item-error),
+    }
+
+    variant node-result {
+        output(list<outcome>),
+        suspend(string),
+    }
+
+    variant node-error {
+        config(string),
+        execution(string),
+    }
+}
+
+/// Execution only. No WASI, credential values or ambient file access.
+interface host {
+    use types.{json, source};
+    enum log-level { trace, debug, info, warn, error }
+    log: func(level: log-level, message: string);
+    /// Host UTC milliseconds since the Unix epoch.
+    now-ms: func() -> result<s64, string>;
+    /// Evaluate only a declared field at the indicated input position.
+    render: func(field: string, origin: source) -> result<json, string>;
+
+    record http-request {
+        method: string,
+        url: string,
+        headers: list<tuple<string, string>>,
+        body: option<list<u8>>,
+        /// Zero requests status only. Host limits always take precedence.
+        max-response-bytes: u32,
+        timeout-ms: u32,
+    }
+
+    record http-response {
+        status: u16,
+        headers: list<tuple<string, string>>,
+        body: list<u8>,
+    }
+
+    http-fetch: func(req: http-request) -> result<http-response, string>;
+    /// The host owns the transfer and returns a run-local reference.
+    download: func(req: http-request) -> result<json, string>;
+    /// Transfer an authorized input reference, never arbitrary storage bytes.
+    upload: func(req: http-request, origin: source, binary-id: string, metadata: json) -> result<http-response, string>;
+    /// Bind a notification to the active run's pending approval.
+    notify-approval: func(message: json) -> result<json, string>;
+}
+
+interface node {
+    use types.{context, descriptor, json, node-error, node-result};
+    descriptors: func() -> list<descriptor>;
+    output-ports: func(kind: string, config: json) -> list<string>;
+    execute: func(kind: string, ctx: context) -> result<node-result, node-error>;
+}
+
+world plugin-v3 {
+    import host;
+    export node;
+}

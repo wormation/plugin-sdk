@@ -36,6 +36,7 @@ jobs:
           cargo publish --locked --dry-run
           cargo package --locked
           cargo check --locked --features guest --target wasm32-unknown-unknown
+          cargo check --locked --all-features --target wasm32-unknown-unknown
           uv build
           uvx twine check dist/*.whl dist/*.tar.gz
           uv run --isolated --no-project --with dist/*.whl python -I -c 'import wormation_plugin_sdk as s; assert (s.wit_path() / "node.wit").is_file()'

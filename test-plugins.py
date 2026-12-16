@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -12,6 +13,7 @@ def run(root, *args, **env):
 
 
 dist = Path("dist").resolve()
+fixtures = Path("fixtures/v3").resolve()
 release = json.loads((dist / "release.json").read_text())
 version = release["version"]
 with tempfile.TemporaryDirectory() as temp:
@@ -57,3 +59,31 @@ with tempfile.TemporaryDirectory() as temp:
         template = root / f"plugin-hello-{language}"
         run(template, "sh", "build.sh", **env)
         run(template, "python3", "check.py", WORMATION_SERVER=server)
+
+        # Reuse the pinned template toolchains, but switch only the disposable
+        # checkout to the extended entry points in the packaged candidate.
+        if language == "rust":
+            rust.write_text(manifest.replace('["guest"]', '["guest-v3"]'))
+            shutil.copyfile(fixtures / "guest.rs", template / "src/lib.rs")
+        else:
+            js = language == "javascript"
+            source = "guest.js" if js else "guest.py"
+            shutil.copyfile(fixtures / source, template / source)
+            script = template / ("build.sh" if js else "build.py")
+            text = script.read_text()
+            if js:
+                text = text.replace("witPath", "witV3Path").replace(
+                    "--world-name plugin ", "--world-name plugin-v3 ")
+            else:
+                text = text.replace("sdk.wit_path()", "sdk.wit_v3_path()").replace(
+                    '"-w", "plugin"', '"-w", "plugin-v3"')
+            script.write_text(text)
+            (template / "sdk-wit.sha256").write_text(release["extensions"]["wit-v3"]["sha256"])
+        component = template / "plugin.wasm"
+        component.unlink()
+        run(template, "sh", "build.sh", **env)
+        run(template, "wasm-tools", "validate", component)
+        wit = subprocess.check_output(["wasm-tools", "component", "wit", component], text=True)
+        if "export wormation:node/node@0.3.0" not in wit or "import wormation:node/host@0.3.0" not in wit:
+            raise SystemExit(f"Wrong extended component contract: {language}")
+        print(f"Verified {language} 0.3.0 component", flush=True)

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "wormation-plugin-sdk"
-version = "0.1.1"
+version = "0.2.0"
 description = "Wormation Python WASM guest bindings and WIT contract"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,10 +14,11 @@ license = "MIT"
 Repository = "https://github.com/wormation/plugin-sdk"
 
 [tool.hatch.build.targets.sdist]
-include = ["wormation_plugin_sdk", "wit", "LICENSE", "README.md"]
+include = ["wormation_plugin_sdk", "wit", "wit-v3", "LICENSE", "README.md"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["wormation_plugin_sdk"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "wit" = "wormation_plugin_sdk/wit"
+"wit-v3" = "wormation_plugin_sdk/wit-v3"

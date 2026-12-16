@@ -3,6 +3,14 @@
   "world": "plugin",
   "sha256": "35bea18addee1918fe5989da39200d59742a9d8e3421789ea64be78e2ff6af99",
   "server": "0.26.0",
+  "extensions": {
+    "wit-v3": {
+      "wit": "wormation:node@0.3.0",
+      "world": "plugin-v3",
+      "sha256": "abe7afca5f5b4657fbf4d6825aadf6ad53c1b060921af407328f8a33d312fa5d",
+      "server": null
+    }
+  },
   "repositories": {
     "wormation": "304b58eff2be6e082d90af53d7b266fe4eea0f4f",
     "plugin-hello-rust": "df7c17eba41a3e3bf831a437cefa2e60818ff571",
