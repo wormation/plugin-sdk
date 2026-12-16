@@ -1,0 +1,12 @@
+{
+  "wit": "wormation:node@0.2.0",
+  "world": "plugin",
+  "sha256": "35bea18addee1918fe5989da39200d59742a9d8e3421789ea64be78e2ff6af99",
+  "server": "0.26.0",
+  "repositories": {
+    "wormation": "8e04c6872d5ca1c124c4f6edee629e206de82765",
+    "plugin-hello-rust": "3f00783da60feb997639a06ca3d5570647fe5136",
+    "plugin-hello-javascript": "c572404d19c1c841754375970399be56db256c46",
+    "plugin-hello-python": "bd6d082874623d8829dfd5e1eb42982a7ad3d082"
+  }
+}

@@ -26,3 +26,44 @@ See the [Rust](https://github.com/wormation/plugin-hello-rust),
 [Python](https://github.com/wormation/plugin-hello-python) templates.
 Upgrade the exact dependency and lockfile together, rebuild and run `python3 check.py`
 against the intended server before releasing a new plugin version.
+
+## Maintain and release
+
+Use Rust 1.99.0 (including `wasm32-unknown-unknown`), wasm-tools 1.264.0,
+Node 26, Python 3.11+ and uv. Edit only `wit/node.wit`, then run
+`python3 generate.py` and review the generated files. Commit the new digest
+and tested revisions in `compatibility.json`. A breaking public API in any
+language requires a major release; use minor for additions and patch for fixes.
+Review host compatibility separately for any WIT change.
+
+```sh
+cargo package --locked
+uv build
+npm pack --pack-destination dist
+cp target/package/*.crate dist/
+python3 verify.py
+python3 test-plugins.py
+```
+
+The last step builds disposable copies of the pinned host and templates from
+the packaged SDKs. Set `WORMATION_SERVER` to test an existing binary instead.
+CI archives the four artifacts and `release.json` with source and WIT hashes.
+
+Before tagging, protect `v*` tags and restrict the `crates-io`, `npm` and
+`pypi` environments to protected release tags. Verify all names and rights:
+
+1. Configure a narrowly scoped `CARGO_REGISTRY_TOKEN` for crates.io.
+2. Verify public publishing in the `wormation` npm organization. Use an
+   environment `NPM_TOKEN` for bootstrap if needed, then configure a trusted
+   publisher and remove the token.
+3. Configure the PyPI pending trusted publisher for `wormation-plugin-sdk`.
+   Both trusted publishers use owner `wormation`, repository `plugin-sdk`,
+   workflow `release.yml` and the matching environment above.
+
+Set repository variable `SDK_PUBLISH_READY=true` only when all three are ready.
+Set the same version in Cargo.toml, Cargo.lock, package.json and pyproject.toml,
+then push the matching protected `vX.Y.Z` tag. Check the three registry jobs
+and compare uploaded hashes with the run's manifest. For a partial release
+rerun only failed jobs after verifying existing uploads. Never replace a
+published file; use a new version for corrections. Test each install above
+in an empty project before updating the templates, server and support matrix.
