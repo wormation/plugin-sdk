@@ -88,8 +88,11 @@ jobs:
           cargo +1.99.0 package --locked
           cmp target/package/*.crate dist/*.crate
       - if: matrix.registry == 'crates-io'
+        id: crates-auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9
+      - if: matrix.registry == 'crates-io'
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-auth.outputs.token }}
         run: cargo +1.99.0 publish --locked
       - if: matrix.registry == 'npm'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -97,19 +100,9 @@ jobs:
           node-version: 26.0.0
       - if: matrix.registry == 'npm'
         run: npm install --global npm@11.19.0
-      - name: Stage initial npm release or publish using trusted publishing
+      - name: Publish to npm using trusted publishing
         if: matrix.registry == 'npm'
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [[ -n "$NPM_TOKEN" ]]; then
-            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
-            echo "//registry.npmjs.org/:_authToken=\${NPM_TOKEN}" > "$NPM_CONFIG_USERCONFIG"
-            npm stage publish ./dist/*.tgz --access public --provenance
-            echo 'npm staged only: verify the tarball against release.json and approve with 2FA.' >> "$GITHUB_STEP_SUMMARY"
-          else
-            npm publish ./dist/*.tgz --access public --provenance
-          fi
+        run: npm publish ./dist/*.tgz --access public --provenance
       - if: matrix.registry == 'pypi'
         run: |
           mkdir python-dist

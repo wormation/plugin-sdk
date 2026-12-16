@@ -1,11 +1,12 @@
 # Wormation plugin SDK
 
 One `wit/node.wit` defines the `plugin` world for Rust, JavaScript and Python.
-The 0.1.0 candidate targets `wormation:node@0.2.0` on Wormation 0.26.0.
+[SDK 0.1.0](https://github.com/wormation/plugin-sdk/releases/tag/v0.1.0)
+targets `wormation:node@0.2.0` on Wormation 0.26.0.
 The host also reads old `rustmation:node@0.2.0` components. Build new guests
 with the current namespace. SDK, host and installed plugin versions are distinct.
 
-## Install after publication
+## Install
 
 - Rust: `cargo add wormation-plugin-sdk --features guest`. Use
   `wormation_plugin_sdk::guest` and `guest::export!`. Host build scripts can
@@ -52,17 +53,15 @@ CI archives the four artifacts and `release.json` with source and WIT hashes.
 Before tagging, protect `v*` tags and restrict the `crates-io`, `npm` and
 `pypi` environments to protected release tags. Verify all names and rights:
 
-1. Configure a narrowly scoped `CARGO_REGISTRY_TOKEN` for crates.io.
-2. For the first npm release, set `NPM_TOKEN` in the `npm` environment to a
-   short-lived **stage-only** token scoped to `@wormation`. With this secret
-   the job stages the tarball; success does not mean it is public. Inspect
-   `npm stage list @wormation/plugin-sdk`, download the candidate with
-   `npm stage download <stage-id>` and compare its SHA-256 to `release.json`.
-   Approve with `npm stage approve <stage-id>` using 2FA. Revoke the token,
-   delete the secret and configure trusted publishing before the next release.
-3. Configure the PyPI pending trusted publisher for `wormation-plugin-sdk`.
-   Both trusted publishers use owner `wormation`, repository `plugin-sdk`,
-   workflow `release.yml` and the matching environment above.
+Configure GitHub Actions trusted publishing on each registry with owner
+`wormation`, repository `plugin-sdk`, workflow `release.yml` and the exact
+environment below. The workflow uses short-lived OIDC credentials.
+
+| Registry | Package | GitHub environment |
+| --- | --- | --- |
+| [crates.io](https://crates.io/crates/wormation-plugin-sdk) | `wormation-plugin-sdk` | `crates-io` |
+| [npm](https://www.npmjs.com/package/@wormation/plugin-sdk) | `@wormation/plugin-sdk` | `npm` |
+| [PyPI](https://pypi.org/project/wormation-plugin-sdk/) | `wormation-plugin-sdk` | `pypi` |
 
 Set repository variable `SDK_PUBLISH_READY=true` only when all three are ready.
 Set the same version in Cargo.toml, Cargo.lock, package.json and pyproject.toml,
