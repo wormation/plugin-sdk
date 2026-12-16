@@ -15,7 +15,7 @@ impl api::exports::wormation::node::node::Guest for Clock {
             dynamic_outputs: false,
             config_schema: r#"{"fields":[{"name":"value","label":"Value","type":"string","expression":true,"default":"{{ $json.value }}"}]}"#.into(),
             automatic_retry: false,
-            requires: vec![Capability::Clock, Capability::Expressions],
+            requires: vec![Capability::Clock, Capability::Expressions, Capability::Batch],
         }]
     }
 
@@ -31,7 +31,7 @@ impl api::exports::wormation::node::node::Guest for Clock {
             for index in 0..items.len() {
                 let origin = Source {
                     port: port.port.clone(),
-                    index: index as u32,
+                    index: ctx.batch.as_ref().unwrap().offset + index as u32,
                 };
                 let value = host::render("value", &origin).map_err(NodeError::Execution)?;
                 if value == "null" {

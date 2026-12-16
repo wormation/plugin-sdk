@@ -46,6 +46,14 @@ Declare retry policy and required capabilities per kind. Only use host
 operations during execution. Supply source port and original index on item
 outcomes; stop on the first failure unless `collect-item-errors` is true.
 
+Declare `batch` for a single `main` input with at most one preflight and
+one request per item. The host calls `execute` on the same instance for
+windows of up to 15 items. Use `batch.offset + local_index` for rendering
+and outcomes and `batch.total` for preflight checks. Skip requests for zero
+items. Keep preflight results in instance memory; run preflight only at
+offset zero. The execution shares one deadline, fuel and output budget.
+The preview rejects more than 1,024 items before invoking the guest.
+
 ## Maintain and release
 
 Use Rust 1.99.0 (including `wasm32-unknown-unknown`), wasm-tools 1.264.0,

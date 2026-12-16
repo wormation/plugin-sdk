@@ -9,13 +9,16 @@ declare module 'wormation:node/types@0.3.0' {
    *
    * ## `"http"`
    *
+   * ## `"batch"`
+   *
+   * Single-main-input execution in bounded chunks on one instance.
    * ## `"binary-download"`
    *
    * ## `"binary-upload"`
    *
    * ## `"approval"`
    */
-  export type Capability = "clock" | "expressions" | "http" | "binary-download" | "binary-upload" | "approval";
+  export type Capability = "clock" | "expressions" | "http" | "batch" | "binary-download" | "binary-upload" | "approval";
   export interface Descriptor {
     kind: string,
     displayName: string,
@@ -42,10 +45,23 @@ declare module 'wormation:node/types@0.3.0' {
      */
     items: Json,
   }
+  export interface BatchWindow {
+    /**
+     * Original index of the first item in this chunk.
+     */
+    offset: number,
+    /**
+     * Size of the entire main input, including this chunk.
+     */
+    total: number,
+  }
   export interface Context {
     nodeId: string,
     runId: string,
-    runInput: Json,
+    /**
+     * Only present for kinds declaring batch. Use render for run data.
+     */
+    batch?: BatchWindow,
     config: Json,
     inputs: Array<PortItems>,
     resumed: boolean,

@@ -7,7 +7,7 @@
     "wit-v3": {
       "wit": "wormation:node@0.3.0",
       "world": "plugin-v3",
-      "sha256": "abe7afca5f5b4657fbf4d6825aadf6ad53c1b060921af407328f8a33d312fa5d",
+      "sha256": "f751c1b2623095b0147fc8b1468a2722bde091cfbf9e4a869f99d1ad6e4902c2",
       "server": null
     }
   },

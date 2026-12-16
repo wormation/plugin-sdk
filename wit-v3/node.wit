@@ -6,6 +6,8 @@ interface types {
         clock,
         expressions,
         http,
+        /// Single-main-input execution in bounded chunks on one instance.
+        batch,
         binary-download,
         binary-upload,
         approval,
@@ -33,10 +35,18 @@ interface types {
         items: json,
     }
 
+    record batch-window {
+        /// Original index of the first item in this chunk.
+        offset: u32,
+        /// Size of the entire main input, including this chunk.
+        total: u32,
+    }
+
     record context {
         node-id: string,
         run-id: string,
-        run-input: json,
+        /// Only present for kinds declaring batch. Use render for run data.
+        batch: option<batch-window>,
         config: json,
         inputs: list<port-items>,
         resumed: bool,

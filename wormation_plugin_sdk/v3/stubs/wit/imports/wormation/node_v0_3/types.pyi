@@ -14,9 +14,10 @@ class Capability(Enum):
     CLOCK = 0
     EXPRESSIONS = 1
     HTTP = 2
-    BINARY_DOWNLOAD = 3
-    BINARY_UPLOAD = 4
-    APPROVAL = 5
+    BATCH = 3
+    BINARY_DOWNLOAD = 4
+    BINARY_UPLOAD = 5
+    APPROVAL = 6
 
 @dataclass
 class Descriptor:
@@ -38,10 +39,15 @@ class PortItems:
     items: str
 
 @dataclass
+class BatchWindow:
+    offset: int
+    total: int
+
+@dataclass
 class Context:
     node_id: str
     run_id: str
-    run_input: str
+    batch: Optional[BatchWindow]
     config: str
     inputs: List[PortItems]
     resumed: bool

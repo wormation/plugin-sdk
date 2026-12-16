@@ -26,7 +26,7 @@ requires = ["clock"]
 """
     rust = template.name == "plugin-hello-rust"
     if rust:
-        policy = policy.replace('["clock"]', '["clock", "expressions"]')
+        policy = policy.replace('["clock"]', '["clock", "expressions", "batch"]')
     manifest.write_text(policy.replace("false", "true"))
     pack = [server, "plugin", "pack", "--manifest", manifest, "--component",
             "plugin.wasm", "--output", "clock.wormation-plugin"]
