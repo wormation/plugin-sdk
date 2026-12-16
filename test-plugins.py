@@ -24,6 +24,9 @@ kinds = ["example.clock"]
 automatic_retry = false
 requires = ["clock"]
 """
+    rust = template.name == "plugin-hello-rust"
+    if rust:
+        policy = policy.replace('["clock"]', '["clock", "expressions"]')
     manifest.write_text(policy.replace("false", "true"))
     pack = [server, "plugin", "pack", "--manifest", manifest, "--component",
             "plugin.wasm", "--output", "clock.wormation-plugin"]
@@ -32,13 +35,16 @@ requires = ["clock"]
         raise SystemExit(f"Retry policy mismatch was not rejected: {rejected}")
     manifest.write_text(policy)
     run(template, *pack)
-    (template / "clock-items.json").write_text("[{}]")
+    (template / "clock-items.json").write_text('[{"value":7},{"value":false}]')
     before = time.time_ns() // 1_000_000
     result = subprocess.check_output(
         [server, "plugin", "test", "clock.wormation-plugin", "--items", "clock-items.json"],
         cwd=template, text=True)
     after = time.time_ns() // 1_000_000
-    ms = json.loads(result[result.index("{\n"):])["main"][0]["ms"]
+    rows = json.loads(result[result.index("{\n"):])["main"]
+    ms = rows[0]["ms"]
+    if rust and (len(rows) != 2 or rows[0]["value"] != 7 or rows[1]["value"] is not False):
+        raise SystemExit("Incorrect typed per-item render")
     if not before <= ms <= after:
         raise SystemExit("Guest time did not come from this invocation")
     print(f"Verified {template.name} policy rejection and execution clock", flush=True)

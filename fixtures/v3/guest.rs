@@ -13,9 +13,9 @@ impl api::exports::wormation::node::node::Guest for Clock {
             inputs: vec!["main".into()],
             outputs: vec!["main".into()],
             dynamic_outputs: false,
-            config_schema: r#"{"fields":[]}"#.into(),
+            config_schema: r#"{"fields":[{"name":"value","label":"Value","type":"string","expression":true,"default":"{{ $json.value }}"}]}"#.into(),
             automatic_retry: false,
-            requires: vec![Capability::Clock],
+            requires: vec![Capability::Clock, Capability::Expressions],
         }]
     }
 
@@ -23,16 +23,35 @@ impl api::exports::wormation::node::node::Guest for Clock {
         vec!["main".into()]
     }
 
-    fn execute(_: String, _: Context) -> Result<NodeResult, NodeError> {
+    fn execute(_: String, ctx: Context) -> Result<NodeResult, NodeError> {
         let ms = host::now_ms().map_err(NodeError::Execution)?;
-        Ok(NodeResult::Output(vec![Outcome::Item(OutputItem {
-            port: "main".into(),
-            item: format!(r#"{{"ms":{ms}}}"#),
-            origin: Some(Source {
-                port: "main".into(),
-                index: 0,
-            }),
-        })]))
+        let mut rows = Vec::new();
+        for port in ctx.inputs {
+            let items: Vec<serde_json::Value> = serde_json::from_str(&port.items).unwrap();
+            for index in 0..items.len() {
+                let origin = Source {
+                    port: port.port.clone(),
+                    index: index as u32,
+                };
+                let value = host::render("value", &origin).map_err(NodeError::Execution)?;
+                if value == "null" {
+                    rows.push(Outcome::Failure(ItemError {
+                        origin,
+                        message: "missing value".into(),
+                    }));
+                    if !ctx.collect_item_errors {
+                        break;
+                    }
+                } else {
+                    rows.push(Outcome::Item(OutputItem {
+                        port: "main".into(),
+                        item: format!(r#"{{"ms":{ms},"value":{value}}}"#),
+                        origin: Some(origin),
+                    }));
+                }
+            }
+        }
+        Ok(NodeResult::Output(rows))
     }
 }
 
