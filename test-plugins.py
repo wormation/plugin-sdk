@@ -42,11 +42,10 @@ requires = ["clock"]
         cwd=template, text=True)
     after = time.time_ns() // 1_000_000
     rows = json.loads(result[result.index("{\n"):])["main"]
-    ms = rows[0]["ms"]
-    if rust and (len(rows) != 2 or rows[0]["value"] != 7 or rows[1]["value"] is not False):
+    if len(rows) != 2 or any(not before <= row["ms"] <= after for row in rows):
+        raise SystemExit("Expected one execution timestamp per item")
+    if rust and (rows[0]["value"] != 7 or rows[1]["value"] is not False):
         raise SystemExit("Incorrect typed per-item render")
-    if not before <= ms <= after:
-        raise SystemExit("Guest time did not come from this invocation")
     print(f"Verified {template.name} policy rejection and execution clock", flush=True)
 
 
@@ -100,26 +99,15 @@ with tempfile.TemporaryDirectory() as temp:
 
         # Reuse the pinned template toolchains, but switch only the disposable
         # checkout to the extended entry points in the packaged candidate.
+        component = template / "plugin.wasm"
+        component.unlink()
         if language == "rust":
             rust.write_text(manifest.replace('["guest"]', '["guest-v3"]'))
             shutil.copyfile(fixtures / "guest.rs", template / "src/lib.rs")
+            run(template, "sh", "build.sh", **env)
         else:
-            js = language == "javascript"
-            source = "guest.js" if js else "guest.py"
-            shutil.copyfile(fixtures / source, template / source)
-            script = template / ("build.sh" if js else "build.py")
-            text = script.read_text()
-            if js:
-                text = text.replace("witPath", "witV3Path").replace(
-                    "--world-name plugin ", "--world-name plugin-v3 ")
-            else:
-                text = text.replace("sdk.wit_path()", "sdk.wit_v3_path()").replace(
-                    '"-w", "plugin"', '"-w", "plugin-v3"')
-            script.write_text(text)
-            (template / "sdk-wit.sha256").write_text(release["extensions"]["wit-v3"]["sha256"])
-        component = template / "plugin.wasm"
-        component.unlink()
-        run(template, "sh", "build.sh", **env)
+            run(template, "sh", "build.sh", "clock", **env)
+            (template / "clock.wasm").rename(component)
         run(template, "wasm-tools", "validate", component)
         wit = subprocess.check_output(["wasm-tools", "component", "wit", component], text=True)
         if "export wormation:node/node@0.3.0" not in wit or "import wormation:node/host@0.3.0" not in wit:
