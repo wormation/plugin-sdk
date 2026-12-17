@@ -17,7 +17,8 @@ which implements the `wormation:node@0.2.0` contract (`plugin` world in
 ## Developing plugins
 
 The full plugin developer documentation is at
-**[docs.wormation.com](https://docs.wormation.com)**. This README only covers
+**[docs.wormation.com](https://docs.wormation.com)**; start with the
+[plugin guide](https://docs.wormation.com/wormation/latest/plugins.html). This README only covers
 setting up a project with the SDK.
 
 ### Start a new plugin project
@@ -40,6 +41,28 @@ python3 check.py
 ```
 
 See each template's README for its build command and prerequisites.
+
+### Develop with AI coding agents
+
+[wormation/agent-skills](https://github.com/wormation/agent-skills) provides
+[Agent Skills](https://agentskills.io/) that teach coding agents to build, test
+and package Wormation plugins:
+
+| Skill | Helps with |
+| --- | --- |
+| `wormation-plugin-development` | Creating and testing nodes in Rust, JavaScript or Python |
+| `wormation-plugin-forms` | Designing node configuration forms |
+| `wormation-plugin-packaging` | Building and testing `.wormation-plugin` bundles |
+
+In Claude Code, install all three as one plugin:
+
+```text
+/plugin marketplace add wormation/agent-skills
+/plugin install plugin-tools@wormation
+```
+
+For other agents, or to pick individual skills, run
+`npx skills add wormation/agent-skills` in your plugin project.
 
 ### Add the SDK to an existing project
 
