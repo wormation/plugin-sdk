@@ -1,0 +1,93 @@
+diff --git a/guest.js b/guest.js
+index 02c6dd8..35e66c6 100644
+--- a/guest.js
++++ b/guest.js
+@@ -1,8 +1,22 @@
++import * as f from "@wormation/plugin-sdk/forms";
+ import { httpFetch, log } from "@wormation/plugin-sdk";
+
+ const POSTMAN_ECHO_URL = "https://postman-echo.com/post";
+ const MAX_ECHO_ITEMS = 10;
+
++const configSchema = JSON.stringify(f.schema({ fields: [
++  f.select("mode", "Greeting mode", [
++    f.option("standard", "Standard"), f.option("custom", "Custom"),
++  ], { default: "standard" }),
++  f.when(f.text("greeting", "Custom greeting", { default: "Hello", placeholder: "Welcome" }), "mode", ["custom"]),
++  f.multiline("note", "Note", { default: "", placeholder: "Optional note added to each item" }),
++  f.number("repeat", "Repeat count", { default: 1 }),
++  f.toggle("uppercase", "Uppercase", { default: false }),
++  f.pairs("extraFields", "Extra fields", { default: [] }),
++  f.toggle("splitUnnamed", "Route unnamed items separately", { default: false }),
++  f.toggle("callPostmanEcho", "Send to Postman Echo", { default: false }),
++] }));
++
+ function descriptors() {
+   return [{
+     kind: "example.hello-javascript",
+@@ -13,64 +27,6 @@ function descriptors() {
+     inputs: ["main"],
+     outputs: ["main"],
+     dynamicOutputs: true,
+-    configSchema: JSON.stringify({
+-      fields: [
+-        {
+-          name: "mode",
+-          label: "Greeting mode",
+-          type: "select",
+-          default: "standard",
+-          options: [
+-            { value: "standard", label: "Standard" },
+-            { value: "custom", label: "Custom" },
+-          ],
+-        },
+-        {
+-          name: "greeting",
+-          label: "Custom greeting",
+-          type: "string",
+-          default: "Hello",
+-          placeholder: "Welcome",
+-          showIf: { mode: ["custom"] },
+-        },
+-        {
+-          name: "note",
+-          label: "Note",
+-          type: "text",
+-          default: "",
+-          placeholder: "Optional note added to each item",
+-        },
+-        {
+-          name: "repeat",
+-          label: "Repeat count",
+-          type: "number",
+-          default: 1,
+-        },
+-        {
+-          name: "uppercase",
+-          label: "Uppercase",
+-          type: "boolean",
+-          default: false,
+-        },
+-        {
+-          name: "extraFields",
+-          label: "Extra fields",
+-          type: "keyValue",
+-          default: [],
+-        },
+-        {
+-          name: "splitUnnamed",
+-          label: "Route unnamed items separately",
+-          type: "boolean",
+-          default: false,
+-        },
+-        {
+-          name: "callPostmanEcho",
+-          label: "Send to Postman Echo",
+-          type: "boolean",
+-          default: false,
+-        },
+-      ],
+-    }),
++    configSchema,
+   }];
+ }

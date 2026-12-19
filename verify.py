@@ -54,17 +54,27 @@ def verify():
     }
     for name, prefix in paths.items():
         path = dist / name
+        expected = contracts.copy()
+        if name.endswith(".crate"):
+            helpers = ["src/forms.rs", "src/forms/connections.rs"]
+        elif name.endswith(".tgz"):
+            helpers = ["javascript/forms.js"]
+        else:
+            helpers = ["wormation_plugin_sdk/forms.py"]
+        for helper in helpers:
+            entry = "forms.py" if name.endswith(".whl") else helper
+            expected[entry] = Path(helper).read_bytes()
         if name.endswith(".whl"):
             with zipfile.ZipFile(path) as archive:
-                actual = {f: archive.read(f"{prefix}/{f}") for f in contracts}
+                actual = {f: archive.read(f"{prefix}/{f}") for f in expected}
         else:
             with tarfile.open(path) as archive:
-                actual = {f: archive.extractfile(f"{prefix}/{f}").read() for f in contracts}
+                actual = {f: archive.extractfile(f"{prefix}/{f}").read() for f in expected}
                 if name.endswith(".crate"):
                     vcs = json.load(archive.extractfile(f"{prefix}/.cargo_vcs_info.json"))
                     require(vcs["git"]["sha1"] == info["revision"]
                             and not vcs["git"].get("dirty"), "Stale or dirty crate")
-        require(actual == contracts, f"Contract drift in {name}")
+        require(actual == expected, f"Contract or forms source drift in {name}")
         info["files"][name] = hashlib.sha256(path.read_bytes()).hexdigest()
     (dist / "release.json").write_text(json.dumps(info, indent=2) + "\n")
 

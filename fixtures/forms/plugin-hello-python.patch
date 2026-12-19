@@ -1,0 +1,100 @@
+diff --git a/guest.py b/guest.py
+index ad54825..7193d86 100644
+--- a/guest.py
++++ b/guest.py
+@@ -1,5 +1,6 @@
+ import json
+
++from wormation_plugin_sdk import forms as f
+ from wormation_plugin_sdk.guest import Err, host, node, types
+
+ Descriptor = types.Descriptor
+@@ -11,6 +12,20 @@ PortItems = types.PortItems
+ POSTMAN_ECHO_URL = "https://postman-echo.com/post"
+ MAX_ECHO_ITEMS = 10
+
++CONFIG_SCHEMA = json.dumps(f.schema({"fields": [
++    f.select("mode", "Greeting mode", [
++        f.option("standard", "Standard"), f.option("custom", "Custom"),
++    ], default="standard"),
++    f.when(f.text("greeting", "Custom greeting", default="Hello",
++                  placeholder="Welcome"), "mode", ["custom"]),
++    f.multiline("note", "Note", default="", placeholder="Optional note added to each item"),
++    f.number("repeat", "Repeat count", default=1),
++    f.toggle("uppercase", "Uppercase", default=False),
++    f.pairs("extraFields", "Extra fields", default=[]),
++    f.toggle("splitUnnamed", "Route unnamed items separately", default=False),
++    f.toggle("callPostmanEcho", "Send to Postman Echo", default=False),
++]}), ensure_ascii=False, separators=(",", ":"))
++
+
+ def _parse_bool(value, name):
+     if value is None:
+@@ -107,66 +122,6 @@ class HelloPython:
+                 inputs=["main"],
+                 outputs=["main"],
+                 dynamic_outputs=True,
+-                config_schema=json.dumps(
+-                    {
+-                        "fields": [
+-                            {
+-                                "name": "mode",
+-                                "label": "Greeting mode",
+-                                "type": "select",
+-                                "default": "standard",
+-                                "options": [
+-                                    {"value": "standard", "label": "Standard"},
+-                                    {"value": "custom", "label": "Custom"},
+-                                ],
+-                            },
+-                            {
+-                                "name": "greeting",
+-                                "label": "Custom greeting",
+-                                "type": "string",
+-                                "default": "Hello",
+-                                "placeholder": "Welcome",
+-                                "showIf": {"mode": ["custom"]},
+-                            },
+-                            {
+-                                "name": "note",
+-                                "label": "Note",
+-                                "type": "text",
+-                                "default": "",
+-                                "placeholder": "Optional note added to each item",
+-                            },
+-                            {
+-                                "name": "repeat",
+-                                "label": "Repeat count",
+-                                "type": "number",
+-                                "default": 1,
+-                            },
+-                            {
+-                                "name": "uppercase",
+-                                "label": "Uppercase",
+-                                "type": "boolean",
+-                                "default": False,
+-                            },
+-                            {
+-                                "name": "extraFields",
+-                                "label": "Extra fields",
+-                                "type": "keyValue",
+-                                "default": [],
+-                            },
+-                            {
+-                                "name": "splitUnnamed",
+-                                "label": "Route unnamed items separately",
+-                                "type": "boolean",
+-                                "default": False,
+-                            },
+-                            {
+-                                "name": "callPostmanEcho",
+-                                "label": "Send to Postman Echo",
+-                                "type": "boolean",
+-                                "default": False,
+-                            },
+-                        ]
+-                    }
+-                ),
++                config_schema=CONFIG_SCHEMA,
+             )
+         ]

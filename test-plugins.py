@@ -51,6 +51,7 @@ requires = ["clock"]
 
 dist = Path("dist").resolve()
 fixtures = Path("fixtures/v3").resolve()
+forms = Path("fixtures/forms").resolve()
 release = json.loads((dist / "release.json").read_text())
 version = release["version"]
 with tempfile.TemporaryDirectory() as temp:
@@ -96,6 +97,16 @@ with tempfile.TemporaryDirectory() as temp:
         template = root / f"plugin-hello-{language}"
         run(template, "sh", "build.sh", **env)
         run(template, "python3", "check.py", WORMATION_SERVER=server)
+
+        # Exercise the migration before the templates can pin this SDK release.
+        # Keep the original smoke test above to cover hand-written forms too.
+        run(template, "git", "apply", forms / f"{template.name}.patch")
+        if language == "rust":
+            rust.write_text(manifest.replace('["guest"]', '["guest", "forms"]'))
+        (template / "plugin.wasm").unlink()
+        run(template, "sh", "build.sh", **env)
+        run(template, "python3", "check.py", WORMATION_SERVER=server)
+        print(f"Verified {template.name} forms", flush=True)
 
         # Reuse the pinned template toolchains, but switch only the disposable
         # checkout to the extended entry points in the packaged candidate.

@@ -10,9 +10,11 @@ your plugin depends on:
 | JavaScript | [`@wormation/plugin-sdk`](https://www.npmjs.com/package/@wormation/plugin-sdk) | `npm install @wormation/plugin-sdk` |
 | Python | [`wormation-plugin-sdk`](https://pypi.org/project/wormation-plugin-sdk/) | `python -m pip install wormation-plugin-sdk` |
 
-Current release: [SDK 0.2.0](https://github.com/wormation/plugin-sdk/tree/v0.2.0),
-which implements the `wormation:node@0.2.0` contract (`plugin` world in
-`wit/node.wit`) and is supported by Wormation 0.26 and later.
+[SDK 0.3.0](https://github.com/wormation/plugin-sdk/tree/v0.3.0) adds
+[reusable forms](#reusable-forms) in all three languages. Both WIT contracts
+are unchanged from [SDK 0.2.0](https://github.com/wormation/plugin-sdk/tree/v0.2.0).
+The default `wormation:node@0.2.0` contract (`plugin` world in `wit/node.wit`)
+works with Wormation 0.26 and later.
 
 ## Developing plugins
 
@@ -94,6 +96,43 @@ For other agents, or to pick individual skills, run
 - Add the package's `stubs/` directory to your editor's search path only, not
   to the build.
 
+### Reusable forms
+
+Use the optional Rust `forms` feature, `@wormation/plugin-sdk/forms` or
+`from wormation_plugin_sdk import forms`. These modules work with both WIT
+worlds. They also run in a build script without a guest or worker.
+In JavaScript and Python, build and serialize static forms at module scope.
+Return the resulting string from `descriptors()` so repeated validation
+doesn't consume the host's WebAssembly fuel allowance.
+For large Rust catalogues, validate the full schema in a native test before
+packing. See the [pilot migrations](fixtures/forms/README.md).
+
+```js
+import * as f from "@wormation/plugin-sdk/forms";
+const configSchema = JSON.stringify(f.schema({ fields: [
+  f.operation([f.option("list", "List"), f.option("create", "Create")], { default: "list" }),
+  f.identifier("project", "Project"),
+  f.templates(f.queryParameters("query")),
+  f.when(f.payload("body"), "operation", ["create"]),
+  ...f.paging([f.number("limit", "Page size", { default: 10 })], ["list"]),
+]}));
+```
+
+In Rust use `Field::query_parameters("query").templates().render()` and
+`schema(json!({"fields": fields}))?`. In Python use
+`forms.templates(forms.query_parameters("query"))` and serialize the result
+of `forms.schema({"fields": fields})` with `ensure_ascii=False, separators=(",", ":")`.
+The [Rust](tests/forms.rs), [JavaScript](tests/forms.mjs) and
+[Python](tests/test_forms.py) examples share [expected JSON](fixtures/forms.json).
+
+Use `connection` or `provider` at build time for the matching manifest
+fragments. Declare the host policy in the manifest. Pass field metadata only;
+users supply secrets in Credentials. See the TOML examples for a
+[bearer credential](fixtures/forms.toml) and a [shared provider](fixtures/provider.toml).
+The helpers check field names, roles and metadata. Always run `plugin pack`
+to check the complete manifest, including URLs, allowed headers and hosts.
+Hand-written fields and manifests remain supported.
+
 ### Versions and upgrades
 
 - SDK, host and installed plugin versions are independent of each other.
@@ -105,14 +144,13 @@ For other agents, or to pick individual skills, run
   rebuild and run `python3 check.py` against the target server before
   releasing a new plugin version.
 
-## Opt-in 0.3.0 preview
+## Opt-in protocol 0.3.0
 
-SDK 0.2.0 also ships `wit-v3/node.wit` (`plugin-v3` world). The default world
-stays compatible with SDK 0.1.1, and **released 0.26/0.27 hosts support only
-the default API**. The `server` entry for `wit-v3` in `compatibility.json` is a
-tested Wormation commit, not a released version. CI builds that revision and
-runs all three languages against both worlds. Upgrade and drain workers before
-activating 0.3.0.
+SDK 0.2.0 and later also ship `wit-v3/node.wit` (`plugin-v3` world).
+This protocol requires Wormation 0.28 or later. Upgrade and drain workers
+before activating it. Hosts on 0.26 and 0.27 support only the default API.
+CI builds the Wormation revision recorded in `compatibility.json` and
+tests both worlds in all three languages.
 
 | Language | How to opt in |
 | --- | --- |
@@ -137,7 +175,7 @@ preflight request and one request per item.
   `batch.total` for preflight checks.
 - Run the preflight only at offset zero and keep its result in instance memory.
   Empty input allows one preflight and no item requests.
-- All windows share one deadline, fuel and output budget. The preview rejects
+- All windows share one deadline, fuel and output budget. The host rejects
   more than 1,024 items before invoking the guest.
 
 ### Binary transfers and approvals
@@ -172,6 +210,9 @@ compatibility separately for any WIT change.
 ### Build and verify
 
 ```sh
+cargo test --locked --features forms
+node tests/forms.mjs
+python3 -B -m unittest discover tests
 cargo package --locked
 uv build
 npm pack --pack-destination dist
@@ -181,7 +222,9 @@ python3 test-plugins.py
 ```
 
 The last step builds disposable copies of the pinned host and templates from
-the packaged SDKs. Set `WORMATION_SERVER` to test an existing binary instead.
+the packaged SDKs. It checks the original forms, the [candidate form
+migrations](fixtures/forms/README.md) and both WIT worlds. Set
+`WORMATION_SERVER` to test an existing binary instead.
 CI archives the four artifacts and `release.json` with source and WIT hashes.
 
 ### Release

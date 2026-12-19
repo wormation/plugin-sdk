@@ -10,6 +10,9 @@ pub const WIT_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/wit");
 /// Opt-in execution capabilities, separate from the stable 0.2.0 directory.
 pub const WIT_V3_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/wit-v3");
 
+#[cfg(feature = "forms")]
+pub mod forms;
+
 #[cfg(feature = "guest-v3")]
 pub mod guest_v3 {
     wit_bindgen::generate!({

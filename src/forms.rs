@@ -1,0 +1,231 @@
+//! Build ordinary descriptor JSON. No WIT imports or host calls are required.
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
+mod connections;
+pub use connections::{connection, provider};
+
+pub fn option(value: &str, label: &str) -> Value {
+    json!({"value":value,"label":label})
+}
+
+/// A field being authored. Use `render` to mix it with existing JSON fields.
+pub struct Field(Value);
+
+macro_rules! input {
+    ($name:ident, $kind:literal) => {
+        pub fn $name(name: &str, label: &str) -> Self {
+            Self::new(name, label, $kind)
+        }
+    };
+}
+
+impl Field {
+    pub fn new(name: &str, label: &str, kind: &str) -> Self {
+        Self(json!({"name":name,"label":label,"type":kind}))
+    }
+
+    input!(text, "string");
+    input!(multiline, "text");
+    input!(code, "code");
+    input!(number, "number");
+    input!(switch, "boolean");
+    input!(pairs, "keyValue");
+
+    pub fn identifier(name: &str, label: &str) -> Self {
+        Self::text(name, label).required(true)
+    }
+    pub fn payload(name: &str) -> Self {
+        Self::code(name, "JSON payload")
+    }
+    pub fn query_parameters(name: &str) -> Self {
+        Self::pairs(name, "Query parameters")
+    }
+    pub fn select(name: &str, label: &str, options: Vec<Value>) -> Self {
+        Self::new(name, label, "select").options(options)
+    }
+    pub fn operation(options: Vec<Value>) -> Self {
+        Self::select("operation", "Operation", options).runtime_expression(false)
+    }
+    pub fn resource(options: Vec<Value>) -> Self {
+        Self::select("resource", "Resource", options).runtime_expression(false)
+    }
+    pub fn name(&self) -> &str {
+        self.0["name"].as_str().unwrap()
+    }
+    pub fn label(mut self, label: &str) -> Self {
+        self.0["label"] = label.into();
+        self
+    }
+    pub fn options(mut self, options: Vec<Value>) -> Self {
+        self.0["options"] = options.into();
+        self
+    }
+    pub fn default_value(mut self, value: impl Into<Value>) -> Self {
+        self.0["default"] = value.into();
+        self
+    }
+    pub fn required(mut self, required: bool) -> Self {
+        self.0["required"] = required.into();
+        self
+    }
+    pub fn description(mut self, text: &str) -> Self {
+        self.0["description"] = text.into();
+        self
+    }
+    pub fn placeholder(mut self, text: &str) -> Self {
+        self.0["placeholder"] = text.into();
+        self
+    }
+    pub fn runtime_expression(mut self, enabled: bool) -> Self {
+        self.0["runtimeExpression"] = enabled.into();
+        self
+    }
+    pub fn templates(mut self) -> Self {
+        self.0["expression"] = true.into();
+        if self.0["type"] == "keyValue" {
+            self.0["templateKeyValues"] = true.into();
+        }
+        self
+    }
+    pub fn when(mut self, key: &str, values: &[&str]) -> Self {
+        self.0["showIf"][key] = json!(values);
+        self
+    }
+    pub fn render(self) -> Value {
+        self.0
+    }
+}
+
+/// Keep service-specific paging keys, types, descriptions and defaults.
+pub fn paging(fields: Vec<Field>, operations: &[&str]) -> Vec<Value> {
+    fields
+        .into_iter()
+        .map(|f| f.when("operation", operations).render())
+        .collect()
+}
+
+fn text(value: &Value) -> bool {
+    value.as_str().is_some_and(|s| !s.trim().is_empty())
+}
+
+/// Validate the complete object, including any additional descriptor metadata.
+pub fn schema(schema: Value) -> Result<Value, String> {
+    let fields = schema["fields"]
+        .as_array()
+        .ok_or("fields: expected an array")?;
+    let mut dependencies = BTreeMap::new();
+    for (i, field) in fields.iter().enumerate() {
+        let name = field["name"].as_str().unwrap_or_default();
+        let path = format!("fields[{i}]");
+        if !text(&field["name"])
+            || matches!(name, "credential" | "$expressions")
+            || dependencies.contains_key(name)
+        {
+            return Err(format!("{path}.name: empty, reserved or duplicate key"));
+        }
+        if !text(&field["label"]) {
+            return Err(format!("{path}.label: expected text"));
+        }
+        for key in [
+            "required",
+            "runtimeExpression",
+            "expression",
+            "templateKeyValues",
+        ] {
+            if field.get(key).is_some_and(|v| !v.is_boolean()) {
+                return Err(format!("{path}.{key}: expected boolean"));
+            }
+        }
+        for key in ["description", "placeholder"] {
+            if field.get(key).is_some_and(|v| !v.is_string()) {
+                return Err(format!("{path}.{key}: expected text"));
+            }
+        }
+        let kind = field["type"].as_str().unwrap_or_default();
+        if !matches!(
+            kind,
+            "string" | "text" | "code" | "number" | "boolean" | "select" | "keyValue"
+        ) {
+            return Err(format!("{path}.type: unsupported control"));
+        }
+        let mut choices = BTreeSet::new();
+        if kind == "select" {
+            let options = field["options"]
+                .as_array()
+                .filter(|v| !v.is_empty())
+                .ok_or_else(|| format!("{path}.options: expected choices"))?;
+            for (j, choice) in options.iter().enumerate() {
+                if !text(&choice["label"])
+                    || !choice["value"].as_str().is_some_and(|v| choices.insert(v))
+                {
+                    return Err(format!("{path}.options[{j}]: invalid or duplicate choice"));
+                }
+            }
+        } else if field.get("options").is_some() {
+            return Err(format!("{path}.options: expected select"));
+        }
+        if let Some(value) = field.get("default") {
+            let valid = match kind {
+                "select" => value.as_str().is_some_and(|v| choices.contains(v)),
+                "string" | "text" | "code" => value.is_string(),
+                "boolean" => value.is_boolean(),
+                "number" => value.is_number(),
+                "keyValue" => value.as_array().is_some_and(|rows| {
+                    rows.iter()
+                        .all(|row| row["name"].is_string() && row["value"].is_string())
+                }),
+                _ => false,
+            };
+            if !valid {
+                return Err(format!("{path}.default: invalid value for {kind}"));
+            }
+        }
+        let mut refs = vec![];
+        if let Some(show) = field.get("showIf") {
+            let conditions = show
+                .as_object()
+                .filter(|m| !m.is_empty())
+                .ok_or_else(|| format!("{path}.showIf: expected conditions"))?;
+            for (key, values) in conditions {
+                if !values
+                    .as_array()
+                    .is_some_and(|v| !v.is_empty() && v.iter().all(Value::is_string))
+                {
+                    return Err(format!("{path}.showIf.{key}: expected string values"));
+                }
+                refs.push(key.as_str());
+            }
+        }
+        dependencies.insert(name, (i, refs));
+    }
+    // Remove resolved fields in rounds to avoid recursion on untrusted chains.
+    let names: BTreeSet<_> = dependencies.keys().copied().collect();
+    for (i, refs) in dependencies.values() {
+        for key in refs {
+            if !names.contains(key) {
+                return Err(format!("fields[{i}].showIf.{key}: unknown field"));
+            }
+        }
+    }
+    let mut resolved = BTreeSet::new();
+    while !dependencies.is_empty() {
+        let before = dependencies.len();
+        dependencies.retain(|name, (_, refs)| {
+            if refs.iter().all(|key| resolved.contains(key)) {
+                resolved.insert(*name);
+                false
+            } else {
+                true
+            }
+        });
+        if before == dependencies.len() {
+            let (i, _) = dependencies.values().min_by_key(|(i, _)| i).unwrap();
+            return Err(format!("fields[{i}].showIf: cyclic dependency"));
+        }
+    }
+    if schema.to_string().len() > 32768 {
+        return Err("fields: schema exceeds 32 KiB".into());
+    }
+    Ok(schema)
+}

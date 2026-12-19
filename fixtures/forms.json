@@ -1,0 +1,78 @@
+{
+  "descriptor": {"fields":[
+    {"name":"resource","label":"Resource","type":"select","options":[{"value":"issue","label":"Issue"}],"runtimeExpression":false},
+    {"name":"operation","label":"Operation","type":"select","options":[{"value":"list","label":"List"},{"value":"create","label":"Create"}],"runtimeExpression":false,"default":"list"},
+    {"name":"project","label":"Project","type":"string","required":true,"placeholder":"group/project"},
+    {"name":"note","label":"Note","type":"text","default":""},
+    {"name":"body","label":"JSON payload","type":"code","showIf":{"operation":["create"]}},
+    {"name":"query","label":"Query parameters","type":"keyValue","templateKeyValues":true,"expression":true,"default":[{"name":"tag","value":"a"},{"name":"tag","value":"b"}]},
+    {"name":"all","label":"Return all pages","type":"boolean","default":false},
+    {"name":"offset","label":"Offset","type":"number","default":0,"description":"From 0 to 99.","showIf":{"all":["false"],"operation":["list"]}}
+  ]},
+  "connections":[
+    {
+      "input":{"kind":"bearer","id":"token","label":"GitHub access token","origin":"https://api.github.com","test_path":"/rate_limit","fields":{"token":{"label":"Personal access or installation token"}},"kinds":["github.repository","github.api"]},
+      "expected":{"credential_types":[{"id":"token","label":"GitHub access token","origin":"https://api.github.com","test_path":"/rate_limit","fields":[{"name":"token","label":"Personal access or installation token","secret":true}],"auth":{"kind":"bearer","token":"token"},"expose":false}],"credential_bindings":[{"type":"token","kinds":["github.repository","github.api"],"required":true}]}
+    },
+    {
+      "input":{"kind":"header","id":"key","label":"Acme","header":"X-Api-Key","origin":"https://api.example.com","required":false,"kinds":["acme.orders"]},
+      "expected":{"credential_types":[{"id":"key","label":"Acme","origin":"https://api.example.com","fields":[{"name":"api_key","label":"API key","secret":true}],"auth":{"kind":"header","name":"X-Api-Key","value":"api_key"},"expose":false}],"credential_bindings":[{"type":"key","kinds":["acme.orders"],"required":false}]}
+    },
+    {
+      "input":{"kind":"basic","id":"shop","label":"Shop","service_url":{"label":"Shop URL"},"public_fields":[{"name":"store","label":"Store","required":false}],"expose":true,"kinds":["shop.orders"]},
+      "expected":{"credential_types":[{"id":"shop","label":"Shop","service_url":{"label":"Shop URL"},"fields":[{"name":"username","label":"Username","secret":false},{"name":"password","label":"Password","secret":true},{"name":"store","label":"Store","required":false,"secret":false}],"auth":{"kind":"basic","username":"username","password":"password"},"expose":true}],"credential_bindings":[{"type":"shop","kinds":["shop.orders"],"required":true}]}
+    },
+    {
+      "input":{"kind":"oauth2_client_credentials","id":"oauth","label":"OAuth","origin":"https://api.example.com","token_url":"https://api.example.com/token","scope":"read","kinds":["shop.read"]},
+      "expected":{"credential_types":[{"id":"oauth","label":"OAuth","origin":"https://api.example.com","fields":[{"name":"client_id","label":"Client ID","secret":false},{"name":"client_secret","label":"Client secret","secret":true}],"auth":{"kind":"oauth2_client_credentials","client_id":"client_id","client_secret":"client_secret","token_url":"https://api.example.com/token","scope":"read"},"expose":false}],"credential_bindings":[{"type":"oauth","kinds":["shop.read"],"required":true}]}
+    }
+  ],
+  "provider":{
+    "input":{"pin":"adobe-commerce-credentials@1.0.0#60a42d2f5a3285e70f0ea8e8614a8f8f62b143c2bafa814fc98e42ee4dbb3769","types":["paas","saas"],"kinds":["adobecommerce.api"]},
+    "expected":{"requires_provider":"adobe-commerce-credentials@1.0.0#60a42d2f5a3285e70f0ea8e8614a8f8f62b143c2bafa814fc98e42ee4dbb3769","credential_bindings":[{"type":"paas","kinds":["adobecommerce.api"],"required":true},{"type":"saas","kinds":["adobecommerce.api"],"required":true}]}
+  },
+  "rejectProvider":[
+    ["requires_provider",{"pin":"a@1.0.0"}],
+    ["requires_provider",{"pin":"a@1.00.0#60a42d2f5a3285e70f0ea8e8614a8f8f62b143c2bafa814fc98e42ee4dbb3769"}],
+    ["requires_provider.fields",{"fields":{"token":"unexpected"}}],
+    ["credential_bindings.type",{"types":["paas","paas"]}],
+    ["credential_bindings.required",{"required":"true"}]
+  ],
+  "rejectConnection":[
+    ["credential_bindings.kinds",{"kinds":["service.orders","service.orders"]}],
+    ["credential_types.label",{"label":"Unexpected\nline break"}],
+    ["credential_types.origin",{"origin":"https://name:password@example.test"}],
+    ["credential_types.origin",{"origin":"https://example.test/api"}],
+    ["credential_types.test_path",{"test_path":"/me?access_token=unexpected"}],
+    ["credential_types.test_path",{"test_path":"//example.test/me"}],
+    ["credential_types.header",{"kind":"header","header":"X-Api-Key: unexpected"}],
+    ["credential_types.token_url",{"kind":"oauth2_client_credentials","token_url":"http://example.test/token"}],
+    ["credential_types.scope",{"scope":"unexpected"}],
+    ["credential_types.fields.token",{"fields":{"token":{"description":"Unexpected\nline break"}}}],
+    ["credential_types.public_fields[0].default",{"public_fields":[{"name":"region","label":"Region","default":"bad\tvalue"}]}],
+    ["credential_types.public_fields[0].options[0]",{"public_fields":[{"name":"region","label":"Region","options":[{"value":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","label":"Too many bytes"}]}]}],
+    ["credential_types.test_path",{"test_path":{"token":"unexpected"}}],
+    ["credential_types.fields.token.name",{"fields":{"token":{"name":"origin"}}}],
+    ["credential_types.public_fields[0]",{"public_fields":[{"name":"service_path","label":"Reserved"}]}],
+    ["credential_types.token",{"token":"never pass a token"}],
+    ["credential_types.fields.token",{"fields":{"token":{"default":"never store a token"}}}],
+    ["credential_types.fields.token",{"fields":{"token":null}}],
+    ["credential_types.fields.other",{"fields":{"other":"unknown"}}],
+    ["credential_types.public_fields[0].secret",{"public_fields":[{"name":"key","label":"Key","secret":true}]}],
+    ["credential_types.public_fields[0].default",{"public_fields":[{"name":"region","label":"Region","default":"invalid","options":[{"value":"eu","label":"EU"}]}]}],
+    ["credential_types.public_fields[0].options[1]",{"public_fields":[{"name":"region","label":"Region","options":[{"value":"eu","label":"EU"},{"value":"eu","label":"Duplicate"}]}]}]
+  ],
+  "reject":[
+    ["fields[0].required",[{"name":"a","label":"A","type":"string","required":"false"}]],
+    ["fields[0].description",[{"name":"a","label":"A","type":"string","description":{}}]],
+    ["fields[0].name",[{"name":"credential","label":"Key","type":"string"}]],
+    ["fields[0].name",[{"name":"$expressions","label":"Key","type":"string"}]],
+    ["fields[1].name",[{"name":"a","label":"A","type":"text"},{"name":"a","label":"A","type":"number"}]],
+    ["fields[0].options[1]",[{"name":"x","label":"X","type":"select","options":[{"value":"","label":"Default"},{"value":"","label":"Duplicate"}]}]],
+    ["fields[0].default",[{"name":"x","label":"X","type":"select","options":[{"value":"a","label":"A"}],"default":"A"}]],
+    ["fields[0].default",[{"name":"x","label":"X","type":"number","default":false}]],
+    ["fields[0].default",[{"name":"x","label":"X","type":"keyValue","default":[{"name":"a","value":2}]}]],
+    ["fields[0].showIf.y",[{"name":"x","label":"X","type":"text","showIf":{"y":[""]}}]],
+    ["fields[0].showIf",[{"name":"x","label":"X","type":"text","showIf":{"y":[""]}},{"name":"y","label":"Y","type":"text","showIf":{"x":[""]}}]]
+  ]
+}

@@ -1,0 +1,16 @@
+# Example for the bearer case in forms.json. Merge into the node manifest.
+hosts = ["api.github.com"]
+
+[[credential_types]]
+id = "token"
+label = "GitHub access token"
+origin = "https://api.github.com"
+test_path = "/rate_limit"
+fields = [{ name = "token", label = "Personal access or installation token", secret = true }]
+auth = { kind = "bearer", token = "token" }
+expose = false
+
+[[credential_bindings]]
+type = "token"
+kinds = ["github.repository", "github.api"]
+required = true

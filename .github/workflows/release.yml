@@ -33,6 +33,9 @@ jobs:
       - name: Build all distributions
         run: |
           rustup toolchain install 1.99.0 --profile minimal --target wasm32-unknown-unknown
+          cargo test --locked --features forms
+          node tests/forms.mjs
+          python3 -B -m unittest discover tests
           cargo publish --locked --dry-run
           cargo package --locked
           cargo check --locked --features guest --target wasm32-unknown-unknown
