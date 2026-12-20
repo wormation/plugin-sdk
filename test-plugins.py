@@ -49,6 +49,38 @@ requires = ["clock"]
     print(f"Verified {template.name} policy rejection and execution clock", flush=True)
 
 
+def check_protected(template, server, language, env):
+    """Prove that the distributed 0.3 bindings preserve the protected profile."""
+    rust = language == "rust"
+    entry = {"rust": "src/lib.rs", "javascript": "clock.js", "python": "clock.py"}[language]
+    source = template / entry
+    shutil.copyfile(fixtures / ("protected" + source.suffix), source)
+    run(template, "sh", "build.sh", *([] if rust else ["clock"]), **env)
+    component = template / ("plugin.wasm" if rust else "clock.wasm")
+    manifest = template / "protected.toml"
+    bundle = template / "protected.wormation-plugin"
+    policy = """id = "protected"
+version = "1.0.0"
+protocol = "0.3.0"
+kinds = ["test.secret"]
+hosts = ["git.example"]
+http_credential = true
+[execution."test.secret"]
+automatic_retry = false
+requires = ["http", "required-http-credential", "protected-input"]
+"""
+    pack = [server, "plugin", "pack", "--manifest", manifest, "--component", component, "--output", bundle]
+    manifest.write_text(policy.replace(', "protected-input"', ''))
+    rejected = subprocess.run(pack, cwd=template, text=True, capture_output=True)
+    if not rejected.returncode or "execution policies" not in rejected.stderr:
+        raise SystemExit("Missing protected grant accepted or wrong rejection")
+    manifest.write_text(policy)
+    run(template, *pack)
+    if destination := os.getenv("WORMATION_PROTECTED_OUTPUT"):
+        shutil.copyfile(bundle, Path(destination) / f"{language}.wormation-plugin")
+    print(f"Verified {language} protected input policy", flush=True)
+
+
 dist = Path("dist").resolve()
 fixtures = Path("fixtures/v3").resolve()
 forms = Path("fixtures/forms").resolve()
@@ -126,3 +158,4 @@ with tempfile.TemporaryDirectory() as temp:
         print(f"Verified {language} 0.3.0 component", flush=True)
         if os.getenv("WORMATION_TEST_V3") == "1" or release["extensions"]["wit-v3"]["server"]:
             check_extended(template, server)
+            check_protected(template, server, language, env)

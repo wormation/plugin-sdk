@@ -197,6 +197,24 @@ preflight request and one request per item.
 - All windows share one deadline, fuel and output budget. The host rejects
   more than 1,024 items before invoking the guest.
 
+### Protected HTTP fields
+
+Use the [Rust](fixtures/v3/protected.rs), [JavaScript](fixtures/v3/protected.js)
+or [Python](fixtures/v3/protected.py) example with the host revision in
+`compatibility.json`. A dedicated 0.3.0 kind declares `protectedHttp` with a
+reviewed profile, `fields: []`, `requiredHttpCredential: true`, HTTP only,
+one `main` input and output and automatic retry disabled. The host supplies
+the public target. Call `http-fetch` once per item with the exact public URL,
+method, no headers and the profile's compact JSON body. For `updateRepoSecret`
+send `{}`. Never take the secret from an item or project a raw response.
+
+Set `http_credential = true`. Include `http`, `required-http-credential` and
+the matching `protected-input`, `protected-capture` or `protected-consume`
+operations in the manifest. Test with an installed package, an approved
+target and a dedicated account. Capture accepts one item and requires a
+fresh destination for each issuance. Reconcile uncertain outcomes before
+retrying. The WIT contracts are unchanged.
+
 ### Binary transfers and approvals
 
 - `binary-download` and `binary-upload` operate on run-local references, not
