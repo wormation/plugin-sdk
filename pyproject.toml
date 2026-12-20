@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "wormation-plugin-sdk"
-version = "0.3.0"
+version = "0.4.0"
 description = "Wormation Python WASM guest bindings and WIT contract"
 readme = "README.md"
 requires-python = ">=3.11"

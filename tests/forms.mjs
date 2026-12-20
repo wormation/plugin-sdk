@@ -3,6 +3,17 @@ import { readFileSync } from "node:fs";
 import * as f from "@wormation/plugin-sdk/forms";
 
 const fixture = JSON.parse(readFileSync(new URL("../fixtures/forms.json", import.meta.url)));
+const choices = JSON.parse(readFileSync(new URL("../fixtures/choices.json", import.meta.url)));
+assert.deepEqual(f.schema({fields: [
+  f.resource([f.option("issue", "Issues"), f.option("pull", "Pull requests")], {default: "issue"}),
+  f.searchable(f.dependsOn(f.operation([
+    f.dependentOption("list", "List", ["issue", "pull"]),
+    f.dependentOption("open", "Open pull request", ["pull"], ["PR"]),
+  ]), "resource")),
+]}), choices);
+for (const invalid of [{default: "open"}, {dependsOn: "operation"}, {runtimeExpression: true}]) {
+  assert.throws(() => f.schema({fields: [choices.fields[0], {...choices.fields[1], ...invalid}]}));
+}
 const fields = [
   f.resource([f.option("issue", "Issue")]),
   f.operation([f.option("list", "List"), f.option("create", "Create")], { default: "list" }),

@@ -6,6 +6,20 @@ from wormation_plugin_sdk import forms as f
 
 
 class Forms(unittest.TestCase):
+    def test_choices(self):
+        expected = json.loads((Path(__file__).parents[1] / "fixtures/choices.json").read_text())
+        fields = [
+            f.resource([f.option("issue", "Issues"), f.option("pull", "Pull requests")], default="issue"),
+            f.searchable(f.depends_on(f.operation([
+                f.dependent_option("list", "List", ["issue", "pull"]),
+                f.dependent_option("open", "Open pull request", ["pull"], ["PR"]),
+            ]), "resource")),
+        ]
+        self.assertEqual(f.schema({"fields": fields}), expected)
+        for invalid in [dict(default="open"), dict(dependsOn="operation"), dict(runtimeExpression=True)]:
+            with self.assertRaises(ValueError):
+                f.schema({"fields": [fields[0], {**fields[1], **invalid}]})
+
     def test_contract(self):
         fixture = json.loads((Path(__file__).parents[1] / "fixtures/forms.json").read_text())
         fields = [

@@ -22,6 +22,18 @@ def option(value, label):
     return {"value": value, "label": label}
 
 
+def dependent_option(value, label, parents, aliases=()):
+    return {**option(value, label), "parents": list(parents), **({"aliases": list(aliases)} if aliases else {})}
+
+
+def searchable(field):
+    return {**field, "searchable": True}
+
+
+def depends_on(field, parent):
+    return {**field, "dependsOn": parent, "runtimeExpression": False}
+
+
 def select(name, label, options, **settings):
     return {**settings, "name": name, "label": label, "type": "select", "options": options}
 
@@ -103,18 +115,39 @@ def schema(descriptor):
                and field["name"] not in ("credential", "$expressions") and field["name"] not in dependencies,
                path + ".name", "empty, reserved or duplicate key")
         _check(_nonempty(field.get("label")), path + ".label", "expected text")
-        for key in ("required", "runtimeExpression", "expression", "templateKeyValues"):
+        for key in ("required", "runtimeExpression", "expression", "templateKeyValues", "searchable"):
             _check(key not in field or isinstance(field[key], bool), f"{path}.{key}", "expected boolean")
         for key in ("description", "placeholder"):
             _check(key not in field or _string(field[key]), f"{path}.{key}", "expected text")
         kind = field.get("type")
         choices = set()
+        parent = None
+        if "dependsOn" in field:
+            parent = next((p for p in descriptor["fields"][:i] if p["name"] == field["dependsOn"]), None)
+            _check(parent and all(f["type"] == "select" and f.get("runtimeExpression") is False
+                                  and not f.get("expression") for f in (parent, field)),
+                   path + ".dependsOn", "expected preceding literal select")
+        _check("searchable" not in field or kind == "select", path + ".searchable", "expected select")
         if kind == "select":
             _check(isinstance(field.get("options"), list) and field["options"], path + ".options", "expected choices")
             for j, choice in enumerate(field["options"]):
                 _check(isinstance(choice, dict) and _nonempty(choice.get("label")) and _string(choice.get("value"))
                        and choice["value"] not in choices, f"{path}.options[{j}]", "invalid or duplicate choice")
                 choices.add(choice["value"])
+                selected = field.get("default") == choice["value"]
+                _check(isinstance(choice.get("disabled", False), bool) and not (selected and choice.get("disabled")),
+                       f"{path}.options[{j}]", "invalid disabled choice")
+                aliases = choice.get("aliases", [])
+                _check(isinstance(aliases, list) and len(aliases) <= 8
+                       and all(_nonempty(s) and len(s.encode()) <= 64 for s in aliases),
+                       f"{path}.options[{j}]", "invalid aliases")
+                if parent:
+                    keys = choice.get("parents")
+                    _check(_list(keys, lambda key: any(o["value"] == key for o in parent["options"]))
+                           and (not selected or parent.get("default") in keys),
+                           f"{path}.options[{j}].parents", "incompatible parent")
+                else:
+                    _check("parents" not in choice, f"{path}.options[{j}].parents", "missing dependsOn")
         else:
             _check("options" not in field, path + ".options", "expected select")
         validators = {
@@ -133,7 +166,7 @@ def schema(descriptor):
             _check(isinstance(conditions, dict) and conditions, path + ".showIf", "expected conditions")
             for key, values in conditions.items():
                 _check(_list(values, _string), f"{path}.showIf.{key}", "expected string values")
-        dependencies[field["name"]] = (path, set(conditions))
+        dependencies[field["name"]] = (path, set(conditions) | ({parent["name"]} if parent else set()))
     for path, refs in dependencies.values():
         for key in refs:
             _check(key in dependencies, f"{path}.showIf.{key}", "unknown field")

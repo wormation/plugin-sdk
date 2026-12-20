@@ -3,6 +3,36 @@ use serde_json::{Value, json};
 use wormation_plugin_sdk::forms::*;
 
 #[test]
+fn choices() {
+    let expected: Value = serde_json::from_str(include_str!("../fixtures/choices.json")).unwrap();
+    let fields = [
+        Field::resource(vec![
+            option("issue", "Issues"),
+            option("pull", "Pull requests"),
+        ])
+        .default_value("issue")
+        .render(),
+        Field::operation(vec![
+            dependent_option("list", "List", &["issue", "pull"], &[]),
+            dependent_option("open", "Open pull request", &["pull"], &["PR"]),
+        ])
+        .searchable()
+        .depends_on("resource")
+        .render(),
+    ];
+    assert_eq!(schema(json!({"fields":fields})).unwrap(), expected);
+    for (key, value) in [
+        ("default", json!("open")),
+        ("dependsOn", json!("operation")),
+        ("runtimeExpression", json!(true)),
+    ] {
+        let mut bad = expected.clone();
+        bad["fields"][1][key] = value;
+        assert!(schema(bad).is_err());
+    }
+}
+
+#[test]
 fn common_contract() {
     let fixture: Value = serde_json::from_str(include_str!("../fixtures/forms.json")).unwrap();
     let mut fields = vec![

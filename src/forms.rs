@@ -9,6 +9,15 @@ pub fn option(value: &str, label: &str) -> Value {
     json!({"value":value,"label":label})
 }
 
+pub fn dependent_option(value: &str, label: &str, parents: &[&str], aliases: &[&str]) -> Value {
+    let mut choice = option(value, label);
+    choice["parents"] = json!(parents);
+    if !aliases.is_empty() {
+        choice["aliases"] = json!(aliases);
+    }
+    choice
+}
+
 /// A field being authored. Use `render` to mix it with existing JSON fields.
 pub struct Field(Value);
 
@@ -49,6 +58,14 @@ impl Field {
     }
     pub fn resource(options: Vec<Value>) -> Self {
         Self::select("resource", "Resource", options).runtime_expression(false)
+    }
+    pub fn searchable(mut self) -> Self {
+        self.0["searchable"] = true.into();
+        self
+    }
+    pub fn depends_on(mut self, parent: &str) -> Self {
+        self.0["dependsOn"] = parent.into();
+        self.runtime_expression(false)
     }
     pub fn name(&self) -> &str {
         self.0["name"].as_str().unwrap()
@@ -132,6 +149,7 @@ pub fn schema(schema: Value) -> Result<Value, String> {
             "runtimeExpression",
             "expression",
             "templateKeyValues",
+            "searchable",
         ] {
             if field.get(key).is_some_and(|v| !v.is_boolean()) {
                 return Err(format!("{path}.{key}: expected boolean"));
@@ -150,6 +168,24 @@ pub fn schema(schema: Value) -> Result<Value, String> {
             return Err(format!("{path}.type: unsupported control"));
         }
         let mut choices = BTreeSet::new();
+        let parent = if let Some(key) = field.get("dependsOn") {
+            let literal = |f: &Value| {
+                f["type"] == "select" && f["runtimeExpression"] == false && f["expression"] != true
+            };
+            Some(
+                fields[..i]
+                    .iter()
+                    .find(|f| f["name"] == *key && literal(f) && literal(field))
+                    .ok_or_else(|| {
+                        format!("{path}.dependsOn: expected preceding literal select")
+                    })?,
+            )
+        } else {
+            None
+        };
+        if kind != "select" && field.get("searchable").is_some() {
+            return Err(format!("{path}.searchable: expected select"));
+        }
         if kind == "select" {
             let options = field["options"]
                 .as_array()
@@ -160,6 +196,39 @@ pub fn schema(schema: Value) -> Result<Value, String> {
                     || !choice["value"].as_str().is_some_and(|v| choices.insert(v))
                 {
                     return Err(format!("{path}.options[{j}]: invalid or duplicate choice"));
+                }
+                let selected = field.get("default") == Some(&choice["value"]);
+                if choice
+                    .get("disabled")
+                    .is_some_and(|d| !d.is_boolean() || (selected && d == true))
+                    || choice.get("aliases").is_some_and(|a| {
+                        !a.as_array().is_some_and(|items| {
+                            items.len() <= 8
+                                && items
+                                    .iter()
+                                    .all(|s| text(s) && s.as_str().unwrap().len() <= 64)
+                        })
+                    })
+                {
+                    return Err(format!("{path}.options[{j}]: invalid choice metadata"));
+                }
+                if let Some(parent) = parent {
+                    let valid = choice["parents"].as_array().is_some_and(|keys| {
+                        !keys.is_empty()
+                            && keys.iter().all(|key| {
+                                parent["options"]
+                                    .as_array()
+                                    .unwrap()
+                                    .iter()
+                                    .any(|o| o["value"] == *key)
+                            })
+                            && (!selected || keys.contains(&parent["default"]))
+                    });
+                    if !valid {
+                        return Err(format!("{path}.options[{j}].parents: incompatible parent"));
+                    }
+                } else if choice.get("parents").is_some() {
+                    return Err(format!("{path}.options[{j}].parents: missing dependsOn"));
                 }
             }
         } else if field.get("options").is_some() {
@@ -182,6 +251,9 @@ pub fn schema(schema: Value) -> Result<Value, String> {
             }
         }
         let mut refs = vec![];
+        if let Some(parent) = parent {
+            refs.push(parent["name"].as_str().unwrap());
+        }
         if let Some(show) = field.get("showIf") {
             let conditions = show
                 .as_object()

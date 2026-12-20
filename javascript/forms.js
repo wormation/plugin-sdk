@@ -7,6 +7,10 @@ export const number = input("number");
 export const toggle = input("boolean");
 export const pairs = input("keyValue");
 export const option = (value, label) => ({ value, label });
+export const dependentOption = (value, label, parents, aliases = []) =>
+  ({ value, label, parents, ...(aliases.length ? { aliases } : {}) });
+export const searchable = field => ({ ...field, searchable: true });
+export const dependsOn = (field, parent) => ({ ...field, dependsOn: parent, runtimeExpression: false });
 export const select = (name, label, options, settings = {}) =>
   ({ ...settings, name, label, type: "select", options });
 export const operation = (options, settings = {}) =>
@@ -43,19 +47,31 @@ export function schema(descriptor) {
     check(nonempty(field?.name) && !["credential", "$expressions"].includes(field.name)
       && !dependencies.has(field.name), `${path}.name`, "empty, reserved or duplicate key");
     check(nonempty(field.label), `${path}.label`, "expected text");
-    for (const key of ["required", "runtimeExpression", "expression", "templateKeyValues"]) {
+    for (const key of ["required", "runtimeExpression", "expression", "templateKeyValues", "searchable"]) {
       if (key in field) check(typeof field[key] === "boolean", `${path}.${key}`, "expected boolean");
     }
     for (const key of ["description", "placeholder"]) {
       if (key in field) check(string(field[key]), `${path}.${key}`, "expected text");
     }
     const choices = new Set();
+    const parent = dependencies.get(field.dependsOn)?.field;
+    const literal = f => f?.type === "select" && f.runtimeExpression === false && !f.expression;
+    if ("dependsOn" in field) check(literal(parent) && literal(field), `${path}.dependsOn`, "expected preceding literal select");
+    if ("searchable" in field) check(field.type === "select", `${path}.searchable`, "expected select");
     if (field.type === "select") {
       check(Array.isArray(field.options) && field.options.length, `${path}.options`, "expected choices");
       for (const [j, choice] of field.options.entries()) {
         check(nonempty(choice?.label) && string(choice.value) && !choices.has(choice.value),
           `${path}.options[${j}]`, "invalid or duplicate choice");
         choices.add(choice.value);
+        const selected = field.default === choice.value;
+        if ("disabled" in choice) check(typeof choice.disabled === "boolean" && !(choice.disabled && selected),
+          `${path}.options[${j}]`, "invalid disabled choice");
+        if ("aliases" in choice) check(Array.isArray(choice.aliases) && choice.aliases.length <= 8
+          && choice.aliases.every(s => nonempty(s) && utf8Length(s) <= 64), `${path}.options[${j}]`, "invalid aliases");
+        if (parent) check(list(choice.parents, key => parent.options.some(o => o.value === key))
+          && (!selected || choice.parents.includes(parent.default)), `${path}.options[${j}].parents`, "incompatible parent");
+        else check(!("parents" in choice), `${path}.options[${j}].parents`, "missing dependsOn");
       }
     } else check(!("options" in field), `${path}.options`, "expected select");
     const validators = new Map([
@@ -72,7 +88,9 @@ export function schema(descriptor) {
         check(list(values, string), `${path}.showIf.${key}`, "expected string values");
       }
     }
-    dependencies.set(field.name, { path, refs: Object.keys(conditions ?? {}) });
+    const refs = Object.keys(conditions ?? {});
+    if (parent) refs.push(parent.name);
+    dependencies.set(field.name, { field, path, refs });
   }
   for (const { path, refs } of dependencies.values()) {
     for (const key of refs) check(dependencies.has(key), `${path}.showIf.${key}`, "unknown field");

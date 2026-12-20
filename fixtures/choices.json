@@ -1,0 +1,9 @@
+{
+  "fields": [
+    {"name":"resource","label":"Resource","type":"select","runtimeExpression":false,"default":"issue","options":[{"value":"issue","label":"Issues"},{"value":"pull","label":"Pull requests"}]},
+    {"name":"operation","label":"Operation","type":"select","runtimeExpression":false,"searchable":true,"dependsOn":"resource","options":[
+      {"value":"list","label":"List","parents":["issue","pull"]},
+      {"value":"open","label":"Open pull request","parents":["pull"],"aliases":["PR"]}
+    ]}
+  ]
+}

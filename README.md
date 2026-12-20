@@ -133,6 +133,25 @@ The helpers check field names, roles and metadata. Always run `plugin pack`
 to check the complete manifest, including URLs, allowed headers and hosts.
 Hand-written fields and manifests remain supported.
 
+### Search and filter choices (0.4.0 candidate)
+
+Use `Field::searchable()` in Rust or `searchable(field)` in JavaScript and
+Python. Search matches words in labels, values and up to eight aliases
+(64 UTF-8 bytes each). Filtering happens locally in the editor.
+
+For [choices filtered by Resource](fixtures/choices.json), declare the
+literal parent select first. Use `dependent_option` (`dependentOption` in
+JavaScript) for each child option. Supply its allowed parent values and
+aliases. Apply `.depends_on("resource")` in Rust, `dependsOn(field, "resource")`
+in JavaScript or `depends_on(field, "resource")` in Python. Use stable
+string values and no expression selectors. Use a read operation for a
+default only when it matches the parent default. Disable unavailable options
+with `disabled: true`.
+
+Search alone can fall back to a plain select. Dependent options require
+protocol 0.3.0 and `dependent-choices` in that kind's manifest `requires`
+on a compatible packer, server and worker. Neither WIT contract changes.
+
 ### Versions and upgrades
 
 - SDK, host and installed plugin versions are independent of each other.
