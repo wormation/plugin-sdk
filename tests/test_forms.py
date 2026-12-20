@@ -16,7 +16,7 @@ class Forms(unittest.TestCase):
             ]), "resource")),
         ]
         self.assertEqual(f.schema({"fields": fields}), expected)
-        for invalid in [dict(default="open"), dict(dependsOn="operation"), dict(runtimeExpression=True)]:
+        for invalid in [dict(default="open"), dict(initial="open"), dict(dependsOn="operation"), dict(runtimeExpression=True)]:
             with self.assertRaises(ValueError):
                 f.schema({"fields": [fields[0], {**fields[1], **invalid}]})
 

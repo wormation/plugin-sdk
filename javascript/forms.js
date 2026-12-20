@@ -65,14 +65,17 @@ export function schema(descriptor) {
           `${path}.options[${j}]`, "invalid or duplicate choice");
         choices.add(choice.value);
         const selected = field.default === choice.value;
-        if ("disabled" in choice) check(typeof choice.disabled === "boolean" && !(choice.disabled && selected),
+        const initial = (field.initial ?? field.default) === choice.value;
+        if ("disabled" in choice) check(typeof choice.disabled === "boolean" && !(choice.disabled && (selected || initial)),
           `${path}.options[${j}]`, "invalid disabled choice");
         if ("aliases" in choice) check(Array.isArray(choice.aliases) && choice.aliases.length <= 8
           && choice.aliases.every(s => nonempty(s) && utf8Length(s) <= 64), `${path}.options[${j}]`, "invalid aliases");
         if (parent) check(list(choice.parents, key => parent.options.some(o => o.value === key))
-          && (!selected || choice.parents.includes(parent.default)), `${path}.options[${j}].parents`, "incompatible parent");
+          && (!selected || choice.parents.includes(parent.default))
+          && (!initial || choice.parents.includes(parent.initial ?? parent.default)), `${path}.options[${j}].parents`, "incompatible parent");
         else check(!("parents" in choice), `${path}.options[${j}].parents`, "missing dependsOn");
       }
+      if ("initial" in field) check(choices.has(field.initial), `${path}.initial`, "invalid choice");
     } else check(!("options" in field), `${path}.options`, "expected select");
     const validators = new Map([
       ["string", string], ["text", string], ["code", string], ["number", Number.isFinite],

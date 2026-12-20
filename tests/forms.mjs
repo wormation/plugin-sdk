@@ -11,7 +11,7 @@ assert.deepEqual(f.schema({fields: [
     f.dependentOption("open", "Open pull request", ["pull"], ["PR"]),
   ]), "resource")),
 ]}), choices);
-for (const invalid of [{default: "open"}, {dependsOn: "operation"}, {runtimeExpression: true}]) {
+for (const invalid of [{default: "open"}, {initial: "open"}, {dependsOn: "operation"}, {runtimeExpression: true}]) {
   assert.throws(() => f.schema({fields: [choices.fields[0], {...choices.fields[1], ...invalid}]}));
 }
 const fields = [

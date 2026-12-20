@@ -198,9 +198,11 @@ pub fn schema(schema: Value) -> Result<Value, String> {
                     return Err(format!("{path}.options[{j}]: invalid or duplicate choice"));
                 }
                 let selected = field.get("default") == Some(&choice["value"]);
+                let initial =
+                    field.get("initial").or_else(|| field.get("default")) == Some(&choice["value"]);
                 if choice
                     .get("disabled")
-                    .is_some_and(|d| !d.is_boolean() || (selected && d == true))
+                    .is_some_and(|d| !d.is_boolean() || ((selected || initial) && d == true))
                     || choice.get("aliases").is_some_and(|a| {
                         !a.as_array().is_some_and(|items| {
                             items.len() <= 8
@@ -223,6 +225,9 @@ pub fn schema(schema: Value) -> Result<Value, String> {
                                     .any(|o| o["value"] == *key)
                             })
                             && (!selected || keys.contains(&parent["default"]))
+                            && (!initial
+                                || keys
+                                    .contains(parent.get("initial").unwrap_or(&parent["default"])))
                     });
                     if !valid {
                         return Err(format!("{path}.options[{j}].parents: incompatible parent"));
@@ -230,6 +235,12 @@ pub fn schema(schema: Value) -> Result<Value, String> {
                 } else if choice.get("parents").is_some() {
                     return Err(format!("{path}.options[{j}].parents: missing dependsOn"));
                 }
+            }
+            if field
+                .get("initial")
+                .is_some_and(|v| !v.as_str().is_some_and(|s| choices.contains(s)))
+            {
+                return Err(format!("{path}.initial: invalid choice"));
             }
         } else if field.get("options").is_some() {
             return Err(format!("{path}.options: expected select"));

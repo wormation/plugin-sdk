@@ -135,7 +135,8 @@ def schema(descriptor):
                        and choice["value"] not in choices, f"{path}.options[{j}]", "invalid or duplicate choice")
                 choices.add(choice["value"])
                 selected = field.get("default") == choice["value"]
-                _check(isinstance(choice.get("disabled", False), bool) and not (selected and choice.get("disabled")),
+                initial = field.get("initial", field.get("default")) == choice["value"]
+                _check(isinstance(choice.get("disabled", False), bool) and not ((selected or initial) and choice.get("disabled")),
                        f"{path}.options[{j}]", "invalid disabled choice")
                 aliases = choice.get("aliases", [])
                 _check(isinstance(aliases, list) and len(aliases) <= 8
@@ -144,10 +145,13 @@ def schema(descriptor):
                 if parent:
                     keys = choice.get("parents")
                     _check(_list(keys, lambda key: any(o["value"] == key for o in parent["options"]))
-                           and (not selected or parent.get("default") in keys),
+                           and (not selected or parent.get("default") in keys)
+                           and (not initial or parent.get("initial", parent.get("default")) in keys),
                            f"{path}.options[{j}].parents", "incompatible parent")
                 else:
                     _check("parents" not in choice, f"{path}.options[{j}].parents", "missing dependsOn")
+            if "initial" in field:
+                _check(_string(field["initial"]) and field["initial"] in choices, path + ".initial", "invalid choice")
         else:
             _check("options" not in field, path + ".options", "expected select")
         validators = {

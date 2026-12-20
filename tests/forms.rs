@@ -23,6 +23,7 @@ fn choices() {
     assert_eq!(schema(json!({"fields":fields})).unwrap(), expected);
     for (key, value) in [
         ("default", json!("open")),
+        ("initial", json!("open")),
         ("dependsOn", json!("operation")),
         ("runtimeExpression", json!(true)),
     ] {
