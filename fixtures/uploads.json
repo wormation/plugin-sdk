@@ -1,0 +1,5 @@
+[
+  {"mediaType":"text/plain","metadata":{"name":"notes.txt"}},
+  {"format":"form-data","field":"attachment","filename":"Résumé 例.txt","mediaType":"text/plain"},
+  {"format":"raw","mediaType":"application/octet-stream"}
+]

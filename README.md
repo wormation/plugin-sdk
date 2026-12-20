@@ -190,6 +190,23 @@ preflight request and one request per item.
 - Transfers and notifications need explicit per-kind grants and cannot use
   batch mode. Uploads and notifications must disable automatic retry.
 
+#### Upload formats
+
+Pass one of the [shared metadata objects](fixtures/uploads.json) as the last
+argument to `upload` on a POST with no body or framing headers. Use
+`metadata.to_string()` in Rust, `JSON.stringify(metadata)` in JavaScript or
+`json.dumps(metadata)` in Python. Use the original `main` index and `binary.id`.
+The worker supplies the boundary and length, streams up to 5,000,000 bytes
+and returns at most 64 KiB. Check the destination after a lost reply.
+
+The original untagged object sends `multipart/related` with `binary-upload`.
+On hosts supporting plan 315, add `uploadFormats: ["form-data", "raw"]` to
+the descriptor schema and `binary-upload-form-data`, `binary-upload-raw`
+to the kind's manifest `requires` alongside `binary-upload`. Include only
+formats you use. Each requires separate installation approval. A form sends
+one named file with a quoted UTF-8 basename; raw sends only the bytes.
+Older packers and workers reject the additional requirements.
+
 ## Maintaining the SDK
 
 This section is for SDK maintainers, not plugin authors.
