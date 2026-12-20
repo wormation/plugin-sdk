@@ -229,6 +229,17 @@ target and a dedicated account. Capture accepts one item and requires a
 fresh destination for each issuance. Reconcile uncertain outcomes before
 retrying. The WIT contracts are unchanged.
 
+On the pinned plan 314 host, scoped Forgejo actions use a `protectedHttp`
+array of one to sixteen distinct actions from one reviewed group. The
+worker supplies `action` and the public target for the selected binding.
+Declare `protected-forgejo-v2` plus the exact grants for that group.
+`protected-read` returns a completion marker to the guest; the worker emits
+the approved fields and preserves empty collections and input lineage.
+`protected-forgejo-sign` requires a dedicated actor and upgraded signing
+workers. Supply the fixed public URL and method with no headers or body.
+The worker constructs any activity and signs the final request. Test the
+specific installed version with the operation revoked as well as approved.
+
 ### Binary transfers and approvals
 
 - `binary-download` and `binary-upload` operate on run-local references, not
