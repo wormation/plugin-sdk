@@ -1,0 +1,6 @@
+{
+  "fields": [
+    {"name":"repo","label":"Repository","type":"string","required":true,"lookup":"repositories"},
+    {"name":"branch","label":"Branch","type":"string","required":true,"lookup":"branches","lookupParent":"repo"}
+  ]
+}

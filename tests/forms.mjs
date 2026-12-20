@@ -3,6 +3,14 @@ import { readFileSync } from "node:fs";
 import * as f from "@wormation/plugin-sdk/forms";
 
 const fixture = JSON.parse(readFileSync(new URL("../fixtures/forms.json", import.meta.url)));
+const lookups = JSON.parse(readFileSync(new URL("../fixtures/lookups.json", import.meta.url)));
+assert.deepEqual(f.schema({fields: [
+  f.lookup(f.identifier("repo", "Repository"), "repositories"),
+  f.lookup(f.identifier("branch", "Branch"), "branches", "repo"),
+]}), lookups);
+for (const invalid of [{lookup: "/tokens"}, {lookupParent: "branch"}, {type: "number"}]) {
+  assert.throws(() => f.schema({fields: [lookups.fields[0], {...lookups.fields[1], ...invalid}]}));
+}
 const choices = JSON.parse(readFileSync(new URL("../fixtures/choices.json", import.meta.url)));
 assert.deepEqual(f.schema({fields: [
   f.resource([f.option("issue", "Issues"), f.option("pull", "Pull requests")], {default: "issue"}),

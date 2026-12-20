@@ -3,6 +3,29 @@ use serde_json::{Value, json};
 use wormation_plugin_sdk::forms::*;
 
 #[test]
+fn lookups() {
+    let expected: Value = serde_json::from_str(include_str!("../fixtures/lookups.json")).unwrap();
+    let fields = [
+        Field::identifier("repo", "Repository")
+            .lookup("repositories", None)
+            .render(),
+        Field::identifier("branch", "Branch")
+            .lookup("branches", Some("repo"))
+            .render(),
+    ];
+    assert_eq!(schema(json!({"fields": fields})).unwrap(), expected);
+    for (key, value) in [
+        ("lookup", "/tokens"),
+        ("lookupParent", "branch"),
+        ("type", "number"),
+    ] {
+        let mut bad = expected.clone();
+        bad["fields"][1][key] = json!(value);
+        assert!(schema(bad).is_err());
+    }
+}
+
+#[test]
 fn choices() {
     let expected: Value = serde_json::from_str(include_str!("../fixtures/choices.json")).unwrap();
     let fields = [

@@ -11,6 +11,9 @@ export const dependentOption = (value, label, parents, aliases = []) =>
   ({ value, label, parents, ...(aliases.length ? { aliases } : {}) });
 export const searchable = field => ({ ...field, searchable: true });
 export const dependsOn = (field, parent) => ({ ...field, dependsOn: parent, runtimeExpression: false });
+export const lookup = (field, lookup, parent) => ({
+  ...field, lookup, ...(parent === undefined ? {} : { lookupParent: parent }),
+});
 export const select = (name, label, options, settings = {}) =>
   ({ ...settings, name, label, type: "select", options });
 export const operation = (options, settings = {}) =>
@@ -52,6 +55,13 @@ export function schema(descriptor) {
     }
     for (const key of ["description", "placeholder"]) {
       if (key in field) check(string(field[key]), `${path}.${key}`, "expected text");
+    }
+    if ("lookup" in field || "lookupParent" in field) {
+      const valid = ["repositories", "projects"].includes(field.lookup)
+        ? !("lookupParent" in field)
+        : ["branches", "labels", "labelIds"].includes(field.lookup)
+          && dependencies.get(field.lookupParent)?.field.type === "string";
+      check(field.type === "string" && valid, `${path}.lookup`, "invalid profile or parent");
     }
     const choices = new Set();
     const parent = dependencies.get(field.dependsOn)?.field;

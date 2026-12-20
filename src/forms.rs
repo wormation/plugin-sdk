@@ -63,6 +63,14 @@ impl Field {
         self.0["searchable"] = true.into();
         self
     }
+    /// Optional worker lookup. The field still accepts a manually entered value.
+    pub fn lookup(mut self, profile: &str, parent: Option<&str>) -> Self {
+        self.0["lookup"] = profile.into();
+        if let Some(key) = parent {
+            self.0["lookupParent"] = key.into();
+        }
+        self
+    }
     pub fn depends_on(mut self, parent: &str) -> Self {
         self.0["dependsOn"] = parent.into();
         self.runtime_expression(false)
@@ -166,6 +174,18 @@ pub fn schema(schema: Value) -> Result<Value, String> {
             "string" | "text" | "code" | "number" | "boolean" | "select" | "keyValue"
         ) {
             return Err(format!("{path}.type: unsupported control"));
+        }
+        if field.get("lookup").is_some() || field.get("lookupParent").is_some() {
+            let valid = match field["lookup"].as_str() {
+                Some("repositories" | "projects") => field.get("lookupParent").is_none(),
+                Some("branches" | "labels" | "labelIds") => fields[..i]
+                    .iter()
+                    .any(|f| f["name"] == field["lookupParent"] && f["type"] == "string"),
+                _ => false,
+            };
+            if kind != "string" || !valid {
+                return Err(format!("{path}.lookup: invalid profile or parent"));
+            }
         }
         let mut choices = BTreeSet::new();
         let parent = if let Some(key) = field.get("dependsOn") {

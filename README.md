@@ -152,6 +152,20 @@ Search alone can fall back to a plain select. Dependent options require
 protocol 0.3.0 and `dependent-choices` in that kind's manifest `requires`
 on a compatible packer, server and worker. Neither WIT contract changes.
 
+### Optional remote choices
+
+Use `Field::lookup(profile, parent)` in Rust or `lookup(field, profile, parent)`
+in JavaScript and Python. See [the shared fixture](fixtures/lookups.json).
+The string field remains editable without a lookup grant. Use `repositories`
+for a Forgejo `owner/repo` value, then `branches`, `labels` or `labelIds` with
+the preceding repository field as `lookupParent`. `projects` reads the ID
+from the example project's `values` collection. Root fields omit the parent.
+
+On protocol 0.3.0 include `lookup:<profile>:<field>` in the execution policy,
+appending `:<parent>` for dependent lookups. Each requires separate approval
+on a compatible host. The worker selects the reviewed GET and projection.
+No guest callback, custom endpoint or WIT change is involved.
+
 ### Versions and upgrades
 
 - SDK, host and installed plugin versions are independent of each other.

@@ -34,6 +34,10 @@ def depends_on(field, parent):
     return {**field, "dependsOn": parent, "runtimeExpression": False}
 
 
+def lookup(field, profile, parent=None):
+    return {**field, "lookup": profile, **({} if parent is None else {"lookupParent": parent})}
+
+
 def select(name, label, options, **settings):
     return {**settings, "name": name, "label": label, "type": "select", "options": options}
 
@@ -120,6 +124,13 @@ def schema(descriptor):
         for key in ("description", "placeholder"):
             _check(key not in field or _string(field[key]), f"{path}.{key}", "expected text")
         kind = field.get("type")
+        if "lookup" in field or "lookupParent" in field:
+            profile = field.get("lookup")
+            valid = (profile in ("repositories", "projects") and "lookupParent" not in field
+                     or profile in ("branches", "labels", "labelIds")
+                     and any(p["type"] == "string" and p["name"] == field.get("lookupParent")
+                             for p in descriptor["fields"][:i]))
+            _check(kind == "string" and valid, path + ".lookup", "invalid profile or parent")
         choices = set()
         parent = None
         if "dependsOn" in field:

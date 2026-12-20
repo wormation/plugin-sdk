@@ -6,6 +6,17 @@ from wormation_plugin_sdk import forms as f
 
 
 class Forms(unittest.TestCase):
+    def test_lookups(self):
+        expected = json.loads((Path(__file__).parents[1] / "fixtures/lookups.json").read_text())
+        fields = [
+            f.lookup(f.identifier("repo", "Repository"), "repositories"),
+            f.lookup(f.identifier("branch", "Branch"), "branches", "repo"),
+        ]
+        self.assertEqual(f.schema({"fields": fields}), expected)
+        for invalid in [dict(lookup="/tokens"), dict(lookupParent="branch"), dict(type="number")]:
+            with self.assertRaises(ValueError):
+                f.schema({"fields": [fields[0], {**fields[1], **invalid}]})
+
     def test_choices(self):
         expected = json.loads((Path(__file__).parents[1] / "fixtures/choices.json").read_text())
         fields = [
