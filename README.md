@@ -133,7 +133,11 @@ The helpers check field names, roles and metadata. Always run `plugin pack`
 to check the complete manifest, including URLs, allowed headers and hosts.
 Hand-written fields and manifests remain supported.
 
-### Search and filter choices (0.4.0 candidate)
+### Search and filter choices (0.4.0)
+
+Use Wormation 0.53.0 or later for dependent choices, approved worker
+lookups, protected HTTP profiles and multipart or raw binary uploads.
+Upgrade the packer, server, workers and editor before enabling these features.
 
 Use `Field::searchable()` in Rust or `searchable(field)` in JavaScript and
 Python. Search matches words in labels, values and up to eight aliases
