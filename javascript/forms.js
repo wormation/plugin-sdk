@@ -42,6 +42,75 @@ function check(ok, path, reason) {
   if (!ok) throw new Error(`${path}: ${reason}`);
 }
 
+export function withLookup(form, field, declaration) {
+  const routes = "lookups" in form ? form.lookups : {};
+  check(object(routes) && !Object.prototype.hasOwnProperty.call(routes, field), "lookups", "invalid or duplicate declaration");
+  return schema({ ...form, lookups: { ...routes, [field]: declaration } });
+}
+
+function validateLookups(form) {
+  const routes = "lookups" in form ? form.lookups : {};
+  check(object(routes) && (!("lookups" in form) || !("protectedHttp" in form))
+    && Object.keys(routes).length + form.fields.filter(f => "lookup" in f).length <= 16,
+    "lookups", "invalid form or too many lookups");
+  const only = (o, keys) => object(o) && Object.keys(o).every(k => keys.includes(k));
+  const key = s => string(s) && /^[a-zA-Z0-9_]{1,64}$/.test(s)
+    && !["credential", "constructor", "prototype", "__proto__"].includes(s);
+  // The componentizer's JS engine lacks Unicode property escapes.
+  const literal = s => string(s) && !s.includes("{{") && !/[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(s);
+  const pointer = s => literal(s) && utf8Length(s) <= 256 && (!s || s.startsWith("/")) && !/~(?![01])/.test(s);
+  for (const [name, d] of Object.entries(routes)) {
+    const require = ok => check(ok, `lookups.${name}`, "invalid declaration, target or parent");
+    const i = form.fields.findIndex(f => f.name === name);
+    const field = form.fields[i];
+    require(key(name) && field?.type === "string" && !("lookup" in field));
+    require(only(d, ["path","query","search","page","items","within","label","value","detail"])
+      && pointer(d.items) && pointer(d.value) && (!("detail" in d) || pointer(d.detail))
+      && list(d.label, pointer) && d.label.length <= 2 && string(d.path)
+      && d.path.startsWith("/") && utf8Length(d.path) <= 256 && !d.path.includes(".."));
+    const params = new Set(), parents = new Set();
+    function param(k) {
+      require(string(k) && /^[a-zA-Z0-9_.-]{1,64}$/.test(k) && !params.has(k));
+      params.add(k);
+      require(params.size <= 8);
+    }
+    function parent(k) {
+      require(key(k) && form.fields.slice(0, i).some(f => f.name === k && ["select", "string"].includes(f.type)));
+      parents.add(k);
+      require(parents.size <= 3);
+    }
+    for (const s of d.path.slice(1).split("/")) {
+      if (s.startsWith("{") && s.endsWith("}")) parent(s.slice(1,-1));
+      else require(s !== "." && /^[a-zA-Z0-9_.~-]+$/.test(s));
+    }
+    if ("query" in d) {
+      require(object(d.query));
+      for (const [k,v] of Object.entries(d.query)) {
+        param(k);
+        if (only(v, ["value"])) require(literal(v.value));
+        else {
+          require(only(v, ["field","optional"]) && (!("optional" in v) || typeof v.optional === "boolean"));
+          parent(v.field);
+        }
+      }
+    }
+    if ("search" in d) param(d.search);
+    if ("page" in d) {
+      if (only(d.page, ["param","size"])) {
+        param(d.page.param);
+        if ("size" in d.page) param(d.page.size);
+      } else {
+        require(only(d.page, ["cursor","next"]) && pointer(d.page.next));
+        param(d.page.cursor);
+      }
+    }
+    if ("within" in d) {
+      require(only(d.within, ["match","field","items"]) && pointer(d.within.match) && pointer(d.within.items));
+      parent(d.within.field);
+    }
+  }
+}
+
 export function schema(descriptor) {
   check(Array.isArray(descriptor?.fields), "fields", "expected an array");
   const dependencies = new Map();
@@ -105,6 +174,7 @@ export function schema(descriptor) {
     if (parent) refs.push(parent.name);
     dependencies.set(field.name, { field, path, refs });
   }
+  validateLookups(descriptor);
   for (const { path, refs } of dependencies.values()) {
     for (const key of refs) check(dependencies.has(key), `${path}.showIf.${key}`, "unknown field");
   }

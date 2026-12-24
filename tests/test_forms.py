@@ -6,6 +6,22 @@ from wormation_plugin_sdk import forms as f
 
 
 class Forms(unittest.TestCase):
+    def test_declared_lookups(self):
+        cases = json.loads((Path(__file__).parents[1] / "fixtures/declared-lookups.json").read_text())
+        base = {"fields": cases["fields"]}
+        for d in cases["valid"]:
+            form = f.with_lookup(base, "id", d)
+            self.assertEqual(form["lookups"]["id"], d)
+            self.assertRaises(ValueError, f.with_lookup, form, "id", d)
+        valid = cases["valid"][0]
+        for change in cases["invalidOverrides"]:
+            self.assertRaises(ValueError, f.with_lookup, base, "id", {**valid, **change})
+        for name in ("missing", "scope", "group"):
+            self.assertRaises(ValueError, f.with_lookup, base, name, valid)
+        self.assertRaises(ValueError, f.with_lookup, dict(base, protectedHttp={}), "id", valid)
+        profile = f.lookup(cases["fields"][-1], "projects")
+        self.assertRaises(ValueError, f.with_lookup, {"fields": cases["fields"][:2]+[profile]}, "id", valid)
+
     def test_lookups(self):
         expected = json.loads((Path(__file__).parents[1] / "fixtures/lookups.json").read_text())
         fields = [

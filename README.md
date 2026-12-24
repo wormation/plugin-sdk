@@ -10,8 +10,8 @@ your plugin depends on:
 | JavaScript | [`@wormation/plugin-sdk`](https://www.npmjs.com/package/@wormation/plugin-sdk) | `npm install @wormation/plugin-sdk` |
 | Python | [`wormation-plugin-sdk`](https://pypi.org/project/wormation-plugin-sdk/) | `python -m pip install wormation-plugin-sdk` |
 
-[SDK 0.3.0](https://github.com/wormation/plugin-sdk/tree/v0.3.0) adds
-[reusable forms](#reusable-forms) in all three languages. Both WIT contracts
+SDK 0.6.0 adds [service-specific lookups](#optional-remote-choices) to the
+[form helpers](#reusable-forms) in all three languages. Both WIT contracts
 are unchanged from [SDK 0.2.0](https://github.com/wormation/plugin-sdk/tree/v0.2.0).
 The default `wormation:node@0.2.0` contract (`plugin` world in `wit/node.wit`)
 works with Wormation 0.26 and later.
@@ -158,7 +158,16 @@ on a compatible packer, server and worker. Neither WIT contract changes.
 
 ### Optional remote choices
 
-Use `Field::lookup(profile, parent)` in Rust or `lookup(field, profile, parent)`
+**Service-specific lookups (SDK 0.6.0).** Use Wormation 0.62.0 or later on
+the packer, server, editor and all workers. To add a read-only GET to an
+existing string field, pass the form, field name and declaration
+to `forms::with_lookup` (Rust), `withLookup` (JavaScript) or `with_lookup`
+(Python). Each returns the checked form. See the [shared examples](fixtures/declared-lookups.json).
+For example, `f.withLookup(form, "id", {path:"/entries", items:"", label:["/title"], value:"/id"})`
+needs `http` and `choices:id` in the protocol 0.3.0 manifest. Bind an eligible
+account and review each route in Manage capabilities. Keep manual input available.
+
+**Built-in profiles.** Use `Field::lookup(profile, parent)` in Rust or `lookup(field, profile, parent)`
 in JavaScript and Python. See [the shared fixture](fixtures/lookups.json).
 The string field remains editable without a lookup grant. Use `repositories`
 for a Forgejo `owner/repo` value, then `branches`, `labels` or `labelIds` with

@@ -3,7 +3,22 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod connections;
+mod lookup_schema;
 pub use connections::{connection, provider};
+
+/// Add a service lookup and validate it with the complete form.
+pub fn with_lookup(mut form: Value, field: &str, declaration: Value) -> Result<Value, String> {
+    let object = form.as_object_mut().ok_or("expected a form")?;
+    let routes = object
+        .entry("lookups")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .ok_or("lookups: expected an object")?;
+    if routes.insert(field.into(), declaration).is_some() {
+        return Err(format!("lookups.{field}: duplicate declaration"));
+    }
+    schema(form)
+}
 
 pub fn option(value: &str, label: &str) -> Value {
     json!({"value":value,"label":label})
@@ -198,6 +213,7 @@ fn text(value: &Value) -> bool {
 
 /// Validate the complete object, including any additional descriptor metadata.
 pub fn schema(schema: Value) -> Result<Value, String> {
+    lookup_schema::validate(&schema)?;
     let fields = schema["fields"]
         .as_array()
         .ok_or("fields: expected an array")?;

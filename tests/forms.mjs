@@ -4,6 +4,19 @@ import * as f from "@wormation/plugin-sdk/forms";
 
 const fixture = JSON.parse(readFileSync(new URL("../fixtures/forms.json", import.meta.url)));
 const lookups = JSON.parse(readFileSync(new URL("../fixtures/lookups.json", import.meta.url)));
+const cases = JSON.parse(readFileSync(new URL("../fixtures/declared-lookups.json", import.meta.url)));
+const base = {fields: cases.fields};
+for (const d of cases.valid) {
+  const form = f.withLookup(base, "id", d);
+  assert.deepEqual(form.lookups.id, d);
+  assert.throws(() => f.withLookup(form, "id", d));
+}
+for (const change of cases.invalidOverrides) {
+  assert.throws(() => f.withLookup(base, "id", {...cases.valid[0], ...change}));
+}
+for (const field of ["missing","scope","group"]) assert.throws(() => f.withLookup(base, field, cases.valid[0]));
+assert.throws(() => f.withLookup({...base, protectedHttp:{}}, "id", cases.valid[0]));
+assert.throws(() => f.withLookup({fields: [...cases.fields.slice(0,2),f.lookup(cases.fields[2],"projects")]}, "id", cases.valid[0]));
 assert.deepEqual(f.schema({fields: [
   f.lookup(f.identifier("repo", "Repository"), "repositories"),
   f.lookup(f.identifier("branch", "Branch"), "branches", "repo"),

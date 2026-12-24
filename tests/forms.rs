@@ -3,6 +3,35 @@ use serde_json::{Value, json};
 use wormation_plugin_sdk::forms::*;
 
 #[test]
+fn declared_lookups() {
+    let cases: Value =
+        serde_json::from_str(include_str!("../fixtures/declared-lookups.json")).unwrap();
+    let base = json!({"fields": cases["fields"]});
+    for d in cases["valid"].as_array().unwrap() {
+        let form = with_lookup(base.clone(), "id", d.clone()).unwrap();
+        assert_eq!(form["lookups"]["id"], *d);
+        assert!(with_lookup(form, "id", d.clone()).is_err());
+    }
+    let valid = &cases["valid"][0];
+    for change in cases["invalidOverrides"].as_array().unwrap() {
+        let mut d = valid.clone();
+        d.as_object_mut()
+            .unwrap()
+            .extend(change.as_object().unwrap().clone());
+        assert!(with_lookup(base.clone(), "id", d).is_err(), "{change}");
+    }
+    for target in ["missing", "scope", "group"] {
+        assert!(with_lookup(base.clone(), target, valid.clone()).is_err());
+    }
+    let mut profile = base.clone();
+    profile["fields"][2]["lookup"] = json!("projects");
+    assert!(with_lookup(profile, "id", valid.clone()).is_err());
+    let mut protected = base;
+    protected["protectedHttp"] = json!({});
+    assert!(with_lookup(protected, "id", valid.clone()).is_err());
+}
+
+#[test]
 fn lookups() {
     let expected: Value = serde_json::from_str(include_str!("../fixtures/lookups.json")).unwrap();
     let fields = [

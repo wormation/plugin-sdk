@@ -108,6 +108,85 @@ def _check(ok, path, reason):
         raise ValueError(f"{path}: {reason}")
 
 
+def with_lookup(form, field, declaration):
+    """Return a checked copy with one service lookup added."""
+    routes = form.get("lookups", {})
+    _check(isinstance(routes, dict) and field not in routes, "lookups", "invalid or duplicate declaration")
+    return schema({**form, "lookups": {**routes, field: declaration}})
+
+
+def _validate_lookups(form):
+    routes = form.get("lookups", {})
+    fields = form["fields"]
+    _check(isinstance(routes, dict) and not ("lookups" in form and "protectedHttp" in form)
+           and len(routes) + sum("lookup" in f for f in fields) <= 16, "lookups", "invalid form or too many lookups")
+
+    def only(o, *keys):
+        return isinstance(o, dict) and set(o).issubset(keys)
+
+    def key(s):
+        return _string(s) and re.fullmatch(r"[a-zA-Z0-9_]{1,64}", s) and s not in {
+            "credential", "constructor", "prototype", "__proto__"}
+
+    def literal(s):
+        return _string(s) and "{{" not in s and not re.search(
+            r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", s)
+
+    def pointer(s):
+        return literal(s) and len(s.encode()) <= 256 and (not s or s.startswith("/")) and not re.search(r"~(?![01])", s)
+
+    for name, d in routes.items():
+        def require(ok):
+            _check(ok, f"lookups.{name}", "invalid declaration, target or parent")
+
+        i = next((i for i, f in enumerate(fields) if f["name"] == name), None)
+        require(key(name) and i is not None and fields[i]["type"] == "string" and "lookup" not in fields[i])
+        require(only(d, "path", "query", "search", "page", "items", "within", "label", "value", "detail")
+                and pointer(d.get("items")) and pointer(d.get("value")) and pointer(d.get("detail", ""))
+                and _list(d.get("label"), pointer) and len(d["label"]) <= 2 and _string(d.get("path"))
+                and d["path"].startswith("/") and len(d["path"].encode()) <= 256 and ".." not in d["path"])
+        params, parents = set(), set()
+
+        def param(k):
+            require(_string(k) and re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", k) and k not in params)
+            params.add(k)
+            require(len(params) <= 8)
+
+        def parent(k):
+            require(key(k) and any(f["name"] == k and f["type"] in ("select", "string") for f in fields[:i]))
+            parents.add(k)
+            require(len(parents) <= 3)
+
+        for segment in d["path"][1:].split("/"):
+            if segment.startswith("{") and segment.endswith("}"):
+                parent(segment[1:-1])
+            else:
+                require(segment != "." and re.fullmatch(r"[a-zA-Z0-9_.~-]+", segment))
+        require(isinstance(d.get("query", {}), dict))
+        for k, v in d.get("query", {}).items():
+            param(k)
+            if only(v, "value"):
+                require(literal(v.get("value")))
+            else:
+                require(only(v, "field", "optional") and isinstance(v.get("optional", False), bool))
+                parent(v.get("field"))
+        if "search" in d:
+            param(d["search"])
+        if "page" in d:
+            p = d["page"]
+            if only(p, "param", "size"):
+                param(p.get("param"))
+                if "size" in p:
+                    param(p["size"])
+            else:
+                require(only(p, "cursor", "next") and pointer(p.get("next")))
+                param(p.get("cursor"))
+        if "within" in d:
+            w = d["within"]
+            require(only(w, "match", "field", "items") and pointer(w.get("match")) and pointer(w.get("items")))
+            parent(w.get("field"))
+
+
 def schema(descriptor):
     """Validate before serializing with ensure_ascii=False and separators=(',', ':')."""
     _check(isinstance(descriptor, dict) and isinstance(descriptor.get("fields"), list),
@@ -182,6 +261,7 @@ def schema(descriptor):
             for key, values in conditions.items():
                 _check(_list(values, _string), f"{path}.showIf.{key}", "expected string values")
         dependencies[field["name"]] = (path, set(conditions) | ({parent["name"]} if parent else set()))
+    _validate_lookups(descriptor)
     for path, refs in dependencies.values():
         for key in refs:
             _check(key in dependencies, f"{path}.showIf.{key}", "unknown field")

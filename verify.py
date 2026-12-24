@@ -56,7 +56,7 @@ def verify():
         path = dist / name
         expected = contracts.copy()
         if name.endswith(".crate"):
-            helpers = ["src/forms.rs", "src/forms/connections.rs"]
+            helpers = ["src/forms.rs", "src/forms/connections.rs", "src/forms/lookup_schema.rs"]
         elif name.endswith(".tgz"):
             helpers = ["javascript/forms.js"]
         else:
