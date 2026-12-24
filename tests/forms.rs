@@ -122,3 +122,36 @@ fn common_contract() {
         }
     }
 }
+
+#[test]
+fn callback_triggers_keep_the_host_declaration() {
+    let example = json!({"object_type":"activity","object_id":1,"owner_id":2,
+        "subscription_id":3,"aspect_type":"create","event_time":4});
+    let form = json!({"fields":[
+        Field::text("applicationId", "Application ID").render(),
+        Field::text("accountId", "Account ID").render(),
+        Field::text("changes", "Changes").render(),
+    ]});
+    let form = CallbackTrigger::hub_json("applicationId", "/subscription_id", example.clone())
+        .account("/owner_id", "accountId")
+        .integer_ids()
+        .positive(&["/object_id"])
+        .require(vec![event_in("/object_type", vec!["activity"])])
+        .select("/aspect_type", "changes", &["create", "delete"])
+        .revoke("/event_time", vec![event_same("/object_id", "/owner_id")])
+        .add_to(form);
+    assert_eq!(
+        schema(form).unwrap()["callbackTrigger"],
+        json!({
+            "challenge":"hub-json",
+            "app":{"field":"applicationId","integer":true},
+            "source":"/subscription_id",
+            "account":{"event":"/owner_id","field":"accountId","integer":true},
+            "positive":["/object_id"],
+            "require":[{"event":"/object_type","in":["activity"]}],
+            "select":[{"event":"/aspect_type","field":"changes","in":["create","delete"]}],
+            "revoke":{"time":"/event_time","when":[{"event":"/object_id","same":"/owner_id"}]},
+            "example":example,
+        })
+    );
+}

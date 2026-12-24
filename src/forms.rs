@@ -130,6 +130,68 @@ pub fn paging(fields: Vec<Field>, operations: &[&str]) -> Vec<Value> {
         .collect()
 }
 
+/// An event field that equals one of these values.
+pub fn event_in(event: &str, values: impl Into<Value>) -> Value {
+    json!({"event":event,"in":values.into()})
+}
+
+/// An event field that equals another event field.
+pub fn event_same(event: &str, other: &str) -> Value {
+    json!({"event":event,"same":other})
+}
+
+/// Lets the host start runs from a service's callback. Event fields are JSON
+/// Pointers. Requires protocol 0.3.0 and `callback-trigger` in the manifest.
+pub struct CallbackTrigger(Value);
+
+impl CallbackTrigger {
+    /// For services that check the address with `hub.challenge`. `source` holds
+    /// the subscription ID. `example` must be an event that starts a run.
+    pub fn hub_json(app_field: &str, source: &str, example: Value) -> Self {
+        Self(json!({
+            "challenge":"hub-json",
+            "app":{"field":app_field},
+            "source":source,
+            "example":example,
+        }))
+    }
+    /// The event field and the setting that identify the linked account.
+    pub fn account(mut self, event: &str, field: &str) -> Self {
+        self.0["account"] = json!({"event":event,"field":field});
+        self
+    }
+    /// Accept only positive whole numbers as application and account IDs.
+    /// Call this after `account`.
+    pub fn integer_ids(mut self) -> Self {
+        self.0["app"]["integer"] = true.into();
+        self.0["account"]["integer"] = true.into();
+        self
+    }
+    pub fn positive(mut self, events: &[&str]) -> Self {
+        self.0["positive"] = json!(events);
+        self
+    }
+    pub fn require(mut self, conditions: Vec<Value>) -> Self {
+        self.0["require"] = conditions.into();
+        self
+    }
+    /// Compare an event field with a comma-separated setting.
+    pub fn select(mut self, event: &str, field: &str, choices: &[&str]) -> Self {
+        self.0["select"] = json!([{"event":event,"field":field,"in":choices}]);
+        self
+    }
+    /// Events that withdraw access. `time` holds Unix seconds.
+    pub fn revoke(mut self, time: &str, when: Vec<Value>) -> Self {
+        self.0["revoke"] = json!({"time":time,"when":when});
+        self
+    }
+    /// Add the declaration to a form object, before calling `schema`.
+    pub fn add_to(self, mut form: Value) -> Value {
+        form["callbackTrigger"] = self.0;
+        form
+    }
+}
+
 fn text(value: &Value) -> bool {
     value.as_str().is_some_and(|s| !s.trim().is_empty())
 }

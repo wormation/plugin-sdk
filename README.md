@@ -256,6 +256,17 @@ specific installed version with the operation revoked as well as approved.
 - Transfers and notifications need explicit per-kind grants and cannot use
   batch mode. Uploads and notifications must disable automatic retry.
 
+#### Callback triggers
+
+An installed node can start flows from a service's callback. Declare
+`callbackTrigger` in the form and `requires = ["callback-trigger"]` in the
+manifest. Leave the descriptor's `requires` empty. The host answers the callback,
+filters events and starts the run; the guest then receives the event as `main`
+input. The WIT contract is unchanged. In Rust, `forms::CallbackTrigger` builds the
+declaration (from the release after 0.4.0). In JavaScript and Python, add the
+object to the form. It needs a Wormation release with plugin callback triggers.
+See [callback triggers](https://docs.wormation.com/development/plugin-auth.html#callback-triggers).
+
 #### Upload formats
 
 Pass one of the [shared metadata objects](fixtures/uploads.json) as the last
