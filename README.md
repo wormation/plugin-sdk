@@ -263,7 +263,7 @@ An installed node can start flows from a service's callback. Declare
 manifest. Leave the descriptor's `requires` empty. The host answers the callback,
 filters events and starts the run; the guest then receives the event as `main`
 input. The WIT contract is unchanged. In Rust, `forms::CallbackTrigger` builds the
-declaration (from the release after 0.4.0). In JavaScript and Python, add the
+declaration (0.5.0). In JavaScript and Python, add the
 object to the form. It needs a Wormation release with plugin callback triggers.
 See [callback triggers](https://docs.wormation.com/development/plugin-auth.html#callback-triggers).
 

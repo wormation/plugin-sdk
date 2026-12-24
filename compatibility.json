@@ -8,11 +8,11 @@
       "wit": "wormation:node@0.3.0",
       "world": "plugin-v3",
       "sha256": "f751c1b2623095b0147fc8b1468a2722bde091cfbf9e4a869f99d1ad6e4902c2",
-      "server": "85d8f4c0ce24de08271675166faac6fd070b45cb"
+      "server": "3b39c0127b7426fe5e6f469ceea0a4069d286e83"
     }
   },
   "repositories": {
-    "wormation": "85d8f4c0ce24de08271675166faac6fd070b45cb",
+    "wormation": "3b39c0127b7426fe5e6f469ceea0a4069d286e83",
     "plugin-hello-rust": "91887a942d442c25114d5a8ab4543bacfc907a31",
     "plugin-hello-javascript": "99803f9ff10d57379851ff06207de3dfd6bb16d3",
     "plugin-hello-python": "70fdfdce6acc67a4b27a396b0466c884a150ffe1"
