@@ -160,7 +160,7 @@ def _validate_lookups(form):
         def parent(k):
             require(key(k) and any(f["name"] == k and f["type"] in ("select", "string") for f in fields[:i]))
             parents.add(k)
-            require(len(parents) <= 3)
+            require(len(parents) <= 4)
 
         if "target" in d:
             require(key(target) and key(d.get("connection")) and isinstance(d.get("when"), dict) and d["when"])

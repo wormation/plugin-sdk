@@ -16,7 +16,7 @@ for (const change of cases.invalidOverrides) {
 }
 for (const field of ["missing","scope","group"]) assert.throws(() => f.withLookup(base, field, cases.valid[0]));
 assert.throws(() => f.withLookup({...base, protectedHttp:{}}, "id", cases.valid[0]));
-assert.throws(() => f.withLookup({fields: [...cases.fields.slice(0,2),f.lookup(cases.fields[2],"projects")]}, "id", cases.valid[0]));
+assert.throws(() => f.withLookup({fields: [...cases.fields.slice(0,-1),f.lookup(cases.fields.at(-1),"projects")]}, "id", cases.valid[0]));
 assert.deepEqual(f.schema({fields: [
   f.lookup(f.identifier("repo", "Repository"), "repositories"),
   f.lookup(f.identifier("branch", "Branch"), "branches", "repo"),

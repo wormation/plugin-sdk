@@ -158,6 +158,12 @@ on a compatible packer, server and worker. Neither WIT contract changes.
 
 ### Optional remote choices
 
+**Four parents (SDK 0.8.0, Wormation 0.68+).** A declared GET may use
+four distinct earlier fields, for example owner, repository, pull request
+and review. Count optional inputs and selectors too. Reusing the same
+field counts once. Upgrade the packer, verifier, server, editor and all
+workers first. Use up to three parents for compatibility with older hosts.
+
 **Scoped routes (SDK 0.7.0, Wormation 0.67+ on server and all workers).**
 Give each alternative its own lookup key and `choices:<key>` permission.
 Set `target` to the earlier-defined string field being filled, `connection`

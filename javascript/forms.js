@@ -80,7 +80,7 @@ function validateLookups(form) {
     function parent(k) {
       require(key(k) && form.fields.slice(0, i).some(f => f.name === k && ["select", "string"].includes(f.type)));
       parents.add(k);
-      require(parents.size <= 3);
+      require(parents.size <= 4);
     }
     if ("target" in d) {
       require(key(d.target) && key(d.connection) && object(d.when) && Object.keys(d.when).length);

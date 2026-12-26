@@ -24,7 +24,7 @@ fn declared_lookups() {
         assert!(with_lookup(base.clone(), target, valid.clone()).is_err());
     }
     let mut profile = base.clone();
-    profile["fields"][2]["lookup"] = json!("projects");
+    profile["fields"][5]["lookup"] = json!("projects");
     assert!(with_lookup(profile, "id", valid.clone()).is_err());
     let mut protected = base;
     protected["protectedHttp"] = json!({});

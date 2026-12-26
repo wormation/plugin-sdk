@@ -20,7 +20,7 @@ class Forms(unittest.TestCase):
             self.assertRaises(ValueError, f.with_lookup, base, name, valid)
         self.assertRaises(ValueError, f.with_lookup, dict(base, protectedHttp={}), "id", valid)
         profile = f.lookup(cases["fields"][-1], "projects")
-        self.assertRaises(ValueError, f.with_lookup, {"fields": cases["fields"][:2]+[profile]}, "id", valid)
+        self.assertRaises(ValueError, f.with_lookup, {"fields": cases["fields"][:-1]+[profile]}, "id", valid)
 
     def test_lookups(self):
         expected = json.loads((Path(__file__).parents[1] / "fixtures/lookups.json").read_text())
