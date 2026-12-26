@@ -135,20 +135,25 @@ def _validate_lookups(form):
     def pointer(s):
         return literal(s) and len(s.encode()) <= 256 and (not s or s.startswith("/")) and not re.search(r"~(?![01])", s)
 
+    prior = []
     for name, d in routes.items():
         def require(ok):
             _check(ok, f"lookups.{name}", "invalid declaration, target or parent")
 
-        i = next((i for i, f in enumerate(fields) if f["name"] == name), None)
+        require(isinstance(d, dict))
+        target = d.get("target", name)
+        i = next((i for i, f in enumerate(fields) if f["name"] == target), None)
         require(key(name) and i is not None and fields[i]["type"] == "string" and "lookup" not in fields[i])
-        require(only(d, "path", "query", "search", "page", "items", "within", "label", "value", "detail")
+        require(only(d, "path", "query", "search", "page", "items", "within", "label", "value", "detail",
+                     "target", "connection", "when", "scope", "inherit")
                 and pointer(d.get("items")) and pointer(d.get("value")) and pointer(d.get("detail", ""))
                 and _list(d.get("label"), pointer) and len(d["label"]) <= 2 and _string(d.get("path"))
                 and d["path"].startswith("/") and len(d["path"].encode()) <= 256 and ".." not in d["path"])
         params, parents = set(), set()
 
         def param(k):
-            require(_string(k) and re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", k) and k not in params)
+            require(_string(k) and len(k) <= 64 and re.fullmatch(r"[\w.-]+(?:\[[\w.-]+\]){0,8}", k, re.ASCII)
+                    and not any(k == p or k.startswith(p+"[") or p.startswith(k+"[") for p in params))
             params.add(k)
             require(len(params) <= 8)
 
@@ -157,6 +162,27 @@ def _validate_lookups(form):
             parents.add(k)
             require(len(parents) <= 3)
 
+        if "target" in d:
+            require(key(target) and key(d.get("connection")) and isinstance(d.get("when"), dict) and d["when"])
+            for k, values in d["when"].items():
+                parent(k)
+                f = next(f for f in fields if f["name"] == k)
+                require(f["type"] == "select" and _list(values, lambda v: literal(v) and v.strip()
+                        and any(o["value"] == v for o in f["options"])))
+            if "scope" in d:
+                parent(d["scope"])
+                count = d["path"].split("/").count("{" + d["scope"] + "}")
+                require(any(f["name"] == d["scope"] and f["type"] == "string" for f in fields)
+                        and count <= 1 and (key(d.get("inherit")) if count else "inherit" not in d))
+            else:
+                require("inherit" not in d)
+        else:
+            require(not {"scope", "inherit", "when", "connection"}.intersection(d))
+        for t, old in prior:
+            if t == target:
+                require("target" in old and "target" in d and (old["connection"] != d["connection"]
+                        or any(k in old["when"] and set(vs).isdisjoint(old["when"][k]) for k, vs in d["when"].items())))
+        prior.append((target, d))
         for segment in d["path"][1:].split("/"):
             if segment.startswith("{") and segment.endswith("}"):
                 parent(segment[1:-1])

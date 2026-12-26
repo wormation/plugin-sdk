@@ -158,6 +158,18 @@ on a compatible packer, server and worker. Neither WIT contract changes.
 
 ### Optional remote choices
 
+**Scoped routes (SDK 0.7.0, Wormation 0.67+ on server and all workers).**
+Give each alternative its own lookup key and `choices:<key>` permission.
+Set `target` to the earlier-defined string field being filled, `connection`
+to a bound credential type ID and `when` to allowed values of preceding
+selects. Alternatives must be disjoint. An optional preceding string `scope`
+can replace a whole `{fieldName}` segment. Set `inherit` to the public
+connection field used when blank; `/` omits the segment. Without that
+segment or `inherit`, a nonblank override disables the lookup. See the
+[paired examples](fixtures/declared-lookups.json). Parameter names may
+include up to eight nonempty bracketed parts within 64 ASCII bytes. Each
+route counts toward the limit of 16 per kind. Keep manual entry available.
+
 **Service-specific lookups (SDK 0.6.0).** Use Wormation 0.62.0 or later on
 the packer, server, editor and all workers. To add a read-only GET to an
 existing string field, pass the form, field name and declaration

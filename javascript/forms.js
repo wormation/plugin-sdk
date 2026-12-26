@@ -59,18 +59,21 @@ function validateLookups(form) {
   // The componentizer's JS engine lacks Unicode property escapes.
   const literal = s => string(s) && !s.includes("{{") && !/[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(s);
   const pointer = s => literal(s) && utf8Length(s) <= 256 && (!s || s.startsWith("/")) && !/~(?![01])/.test(s);
+  const prior = [];
   for (const [name, d] of Object.entries(routes)) {
     const require = ok => check(ok, `lookups.${name}`, "invalid declaration, target or parent");
-    const i = form.fields.findIndex(f => f.name === name);
+    const target = d?.target ?? name;
+    const i = form.fields.findIndex(f => f.name === target);
     const field = form.fields[i];
     require(key(name) && field?.type === "string" && !("lookup" in field));
-    require(only(d, ["path","query","search","page","items","within","label","value","detail"])
+    require(only(d, ["path","query","search","page","items","within","label","value","detail","target","connection","when","scope","inherit"])
       && pointer(d.items) && pointer(d.value) && (!("detail" in d) || pointer(d.detail))
       && list(d.label, pointer) && d.label.length <= 2 && string(d.path)
       && d.path.startsWith("/") && utf8Length(d.path) <= 256 && !d.path.includes(".."));
     const params = new Set(), parents = new Set();
     function param(k) {
-      require(string(k) && /^[a-zA-Z0-9_.-]{1,64}$/.test(k) && !params.has(k));
+      require(string(k) && k.length <= 64 && /^[\w.-]+(?:\[[\w.-]+\]){0,8}$/.test(k)
+        && ![...params].some(p => k === p || k.startsWith(p+"[") || p.startsWith(k+"[")));
       params.add(k);
       require(params.size <= 8);
     }
@@ -79,6 +82,25 @@ function validateLookups(form) {
       parents.add(k);
       require(parents.size <= 3);
     }
+    if ("target" in d) {
+      require(key(d.target) && key(d.connection) && object(d.when) && Object.keys(d.when).length);
+      for (const [k, values] of Object.entries(d.when)) {
+        parent(k);
+        const f = form.fields.find(f => f.name === k);
+        require(f.type === "select" && list(values, v => literal(v) && v.trim() && f.options.some(o => o.value === v)));
+      }
+      if ("scope" in d) {
+        parent(d.scope);
+        const count = d.path.split("/").filter(s => s === `{${d.scope}}`).length;
+        require(form.fields.some(f => f.name === d.scope && f.type === "string")
+          && count <= 1 && (count === 1 ? key(d.inherit) : !("inherit" in d)));
+      } else require(!("inherit" in d));
+    } else require(!["when","connection","scope","inherit"].some(k => k in d));
+    for (const [t, old] of prior) if (t === target) {
+      require(old.target && d.target && (old.connection !== d.connection ||
+        Object.entries(d.when).some(([k, vs]) => Array.isArray(old.when[k]) && vs.every(v => !old.when[k].includes(v)))));
+    }
+    prior.push([target,d]);
     for (const s of d.path.slice(1).split("/")) {
       if (s.startsWith("{") && s.endsWith("}")) parent(s.slice(1,-1));
       else require(s !== "." && /^[a-zA-Z0-9_.~-]+$/.test(s));
