@@ -245,7 +245,7 @@ export function connection(spec) {
   const credential_bindings = bindings(spec, [id]);
   for (const key of Object.keys(spec)) {
     check(["id", "label", "kind", "kinds", "origin", "service_url", "header", "token_url",
-      "scope", "test_path", "fields", "public_fields", "expose", "required"].includes(key),
+      "token_path", "scope", "test_path", "fields", "public_fields", "expose", "required"].includes(key),
     `credential_types.${key}`, "expected preset metadata only");
   }
   check(typeof expose === "boolean", "credential_types.expose", "expected boolean");
@@ -271,6 +271,11 @@ export function connection(spec) {
   if ("token_url" in spec) check(oauth && string(spec.token_url)
     && /^https:\/\/[^/@:?#\\\s]+(?:[/?][^#\\\s]*)?$/.test(spec.token_url),
     "credential_types.token_url", "expected a public HTTPS token endpoint");
+  // The host appends this path to each account's Service URL.
+  if ("token_path" in spec) check(oauth && !("token_url" in spec) && "service_url" in spec
+    && string(spec.token_path) && spec.token_path.length <= 256
+    && /^(?:\/(?!\.{1,2}(?:\/|$))[A-Za-z0-9._~-]+)+$/.test(spec.token_path),
+    "credential_types.token_path", "expected a plain path below service_url, without token_url");
   const auth = { kind };
   let roles;
   if (kind === "bearer") roles = [["token", "Access token", true]];
@@ -278,8 +283,8 @@ export function connection(spec) {
     auth.name = spec.header;
     roles = [["value", "API key", true]];
   } else if (kind === "basic") roles = [["username", "Username", false], ["password", "Password", true]];
-  else if (oauth && nonempty(spec.token_url)) {
-    auth.token_url = spec.token_url;
+  else if (oauth && (nonempty(spec.token_url) || nonempty(spec.token_path))) {
+    for (const key of ["token_url", "token_path"]) if (key in spec) auth[key] = spec[key];
     if ("scope" in spec) auth.scope = spec.scope;
     roles = [["client_id", "Client ID", false], ["client_secret", "Client secret", true]];
   } else throw new Error("credential_types.auth: unsupported or incomplete preset");

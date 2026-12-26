@@ -344,7 +344,7 @@ def connection(spec):
     bindings = _bindings(spec, [spec.get("id")])
     for key in spec:
         _check(key in ("id", "label", "kind", "kinds", "origin", "service_url", "header", "token_url",
-                       "scope", "test_path", "fields", "public_fields", "expose", "required"),
+                       "token_path", "scope", "test_path", "fields", "public_fields", "expose", "required"),
                f"credential_types.{key}", "expected preset metadata only")
     expose = spec.get("expose", False)
     _check(isinstance(expose, bool), "credential_types.expose", "expected boolean")
@@ -373,6 +373,12 @@ def connection(spec):
     if "token_url" in spec:
         _check(oauth and _string(spec["token_url"]) and re.fullmatch(r"https://[^/@:?#\\\s]+(?:[/?][^#\\\s]*)?", spec["token_url"]),
                "credential_types.token_url", "expected a public HTTPS token endpoint")
+    if "token_path" in spec:
+        # The host appends this path to each account's Service URL.
+        _check(oauth and "token_url" not in spec and "service_url" in spec
+               and _string(spec["token_path"]) and len(spec["token_path"]) <= 256
+               and re.fullmatch(r"(?:/(?!\.{1,2}(?:/|\Z))[A-Za-z0-9._~-]+)+", spec["token_path"]),
+               "credential_types.token_path", "expected a plain path below service_url, without token_url")
     auth = {"kind": kind}
     if kind == "bearer":
         roles = [("token", "Access token", True)]
@@ -381,8 +387,8 @@ def connection(spec):
         roles = [("value", "API key", True)]
     elif kind == "basic":
         roles = [("username", "Username", False), ("password", "Password", True)]
-    elif oauth and _nonempty(spec.get("token_url")):
-        auth["token_url"] = spec["token_url"]
+    elif oauth and (_nonempty(spec.get("token_url")) or _nonempty(spec.get("token_path"))):
+        auth.update({key: spec[key] for key in ("token_url", "token_path") if key in spec})
         if "scope" in spec:
             auth["scope"] = spec["scope"]
         roles = [("client_id", "Client ID", False), ("client_secret", "Client secret", True)]

@@ -125,6 +125,10 @@ fn common_contract() {
         assert_eq!(connection(&case["input"]).unwrap(), case["expected"]);
     }
     assert_eq!(
+        connection(&fixture["tokenPath"]["input"]).unwrap(),
+        fixture["tokenPath"]["expected"]
+    );
+    assert_eq!(
         provider(&fixture["provider"]["input"]).unwrap(),
         fixture["provider"]["expected"]
     );
@@ -138,6 +142,11 @@ fn common_contract() {
             "rejectConnection",
             &fixture["connections"][0]["input"],
             connection as fn(&Value) -> Result<Value, String>,
+        ),
+        (
+            "rejectTokenPath",
+            &fixture["tokenPath"]["input"],
+            connection,
         ),
         ("rejectProvider", &fixture["provider"]["input"], provider),
     ] {

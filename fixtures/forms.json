@@ -27,6 +27,27 @@
       "expected":{"credential_types":[{"id":"oauth","label":"OAuth","origin":"https://api.example.com","fields":[{"name":"client_id","label":"Client ID","secret":false},{"name":"client_secret","label":"Client secret","secret":true}],"auth":{"kind":"oauth2_client_credentials","client_id":"client_id","client_secret":"client_secret","token_url":"https://api.example.com/token","scope":"read"},"expose":false}],"credential_bindings":[{"type":"oauth","kinds":["shop.read"],"required":true}]}
     }
   ],
+  "tokenPath":{
+    "input":{"kind":"oauth2_client_credentials","id":"integration","label":"Shop","service_url":{"label":"API base URL","path":true},"token_path":"/oauth/token","kinds":["shop.read"]},
+    "expected":{"credential_types":[{"id":"integration","label":"Shop","service_url":{"label":"API base URL","path":true},"fields":[{"name":"client_id","label":"Client ID","secret":false},{"name":"client_secret","label":"Client secret","secret":true}],"auth":{"kind":"oauth2_client_credentials","client_id":"client_id","client_secret":"client_secret","token_path":"/oauth/token"},"expose":false}],"credential_bindings":[{"type":"integration","kinds":["shop.read"],"required":true}]}
+  },
+  "rejectTokenPath":[
+    ["credential_types.token_path",{"token_url":"https://api.example.com/token"}],
+    ["credential_types.token_path",{"token_path":""}],
+    ["credential_types.token_path",{"token_path":"/"}],
+    ["credential_types.token_path",{"token_path":"oauth/token"}],
+    ["credential_types.token_path",{"token_path":"//evil.example/token"}],
+    ["credential_types.token_path",{"token_path":"/oauth/../token"}],
+    ["credential_types.token_path",{"token_path":"/oauth/token/"}],
+    ["credential_types.token_path",{"token_path":"/oauth/token\n"}],
+    ["credential_types.token_path",{"token_path":"/oauth%2ftoken"}],
+    ["credential_types.token_path",{"token_path":"/oauth/token?x=1"}],
+    ["credential_types.token_path",{"token_path":"/oauth/token#x"}],
+    ["credential_types.token_path",{"token_path":"/@evil.example"}],
+    ["credential_types.token_path",{"token_path":"/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
+    ["credential_types.token_path",{"token_path":5}],
+    ["credential_types.token_path",{"kind":"bearer"}]
+  ],
   "provider":{
     "input":{"pin":"adobe-commerce-credentials@1.0.0#60a42d2f5a3285e70f0ea8e8614a8f8f62b143c2bafa814fc98e42ee4dbb3769","types":["paas","saas"],"kinds":["adobecommerce.api"]},
     "expected":{"requires_provider":"adobe-commerce-credentials@1.0.0#60a42d2f5a3285e70f0ea8e8614a8f8f62b143c2bafa814fc98e42ee4dbb3769","credential_bindings":[{"type":"paas","kinds":["adobecommerce.api"],"required":true},{"type":"saas","kinds":["adobecommerce.api"],"required":true}]}
@@ -47,6 +68,7 @@
     ["credential_types.test_path",{"test_path":"//example.test/me"}],
     ["credential_types.header",{"kind":"header","header":"X-Api-Key: unexpected"}],
     ["credential_types.token_url",{"kind":"oauth2_client_credentials","token_url":"http://example.test/token"}],
+    ["credential_types.token_path",{"kind":"oauth2_client_credentials","token_path":"/oauth/token"}],
     ["credential_types.scope",{"scope":"unexpected"}],
     ["credential_types.fields.token",{"fields":{"token":{"description":"Unexpected\nline break"}}}],
     ["credential_types.public_fields[0].default",{"public_fields":[{"name":"region","label":"Region","default":"bad\tvalue"}]}],

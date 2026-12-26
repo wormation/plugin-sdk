@@ -62,6 +62,7 @@ class Forms(unittest.TestCase):
         self.assertEqual(f.schema({"fields": fields}), fixture["descriptor"])
         for case in fixture["connections"]:
             self.assertEqual(f.connection(case["input"]), case["expected"])
+        self.assertEqual(f.connection(fixture["tokenPath"]["input"]), fixture["tokenPath"]["expected"])
         self.assertEqual(f.provider(fixture["provider"]["input"]), fixture["provider"]["expected"])
         fixtures = Path(__file__).parents[1] / "fixtures"
         self.assertEqual(tomllib.loads((fixtures / "forms.toml").read_text()),
@@ -75,6 +76,7 @@ class Forms(unittest.TestCase):
             f.schema({"fields": [], "note": "é" * 16384})
         for cases, base, build in (
             ("rejectConnection", fixture["connections"][0]["input"], f.connection),
+            ("rejectTokenPath", fixture["tokenPath"]["input"], f.connection),
             ("rejectProvider", fixture["provider"]["input"], f.provider),
         ):
             for path, changes in fixture[cases]:

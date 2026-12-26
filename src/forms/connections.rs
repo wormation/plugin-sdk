@@ -189,6 +189,29 @@ fn check_auth(spec: &Value, kind: &str) -> Result<(), String> {
     {
         return Err("credential_types.token_url: expected a public HTTPS token endpoint".into());
     }
+    // The host appends this path to each account's Service URL.
+    if let Some(value) = spec.get("token_path")
+        && (!oauth
+            || spec.get("token_url").is_some()
+            || spec.get("service_url").is_none()
+            || !value.as_str().is_some_and(|s| {
+                s.len() <= 256
+                    && s.strip_prefix('/').is_some_and(|rest| {
+                        rest.split('/').all(|part| {
+                            !matches!(part, "" | "." | "..")
+                                && part.bytes().all(|b| {
+                                    b.is_ascii_alphanumeric()
+                                        || matches!(b, b'-' | b'.' | b'_' | b'~')
+                                })
+                        })
+                    })
+            }))
+    {
+        return Err(
+            "credential_types.token_path: expected a plain path below service_url, without token_url"
+                .into(),
+        );
+    }
     Ok(())
 }
 
@@ -206,6 +229,7 @@ pub fn connection(spec: &Value) -> Result<Value, String> {
                 | "service_url"
                 | "header"
                 | "token_url"
+                | "token_path"
                 | "scope"
                 | "test_path"
                 | "fields"
@@ -240,8 +264,12 @@ pub fn connection(spec: &Value) -> Result<Value, String> {
             ("username", "Username", false),
             ("password", "Password", true),
         ],
-        "oauth2_client_credentials" if text(&spec["token_url"]) => {
-            auth["token_url"] = spec["token_url"].clone();
+        "oauth2_client_credentials" if text(&spec["token_url"]) || text(&spec["token_path"]) => {
+            for key in ["token_url", "token_path"] {
+                if let Some(value) = spec.get(key) {
+                    auth[key] = value.clone();
+                }
+            }
             if let Some(scope) = spec.get("scope") {
                 auth["scope"] = scope.clone();
             }

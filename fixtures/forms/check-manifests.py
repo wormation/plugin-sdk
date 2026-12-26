@@ -12,7 +12,7 @@ def check_node(forms, manifest):
         auth = definition["auth"]
         spec = {key: value for key, value in definition.items() if key not in ("auth", "fields")}
         spec.update(kind=auth["kind"], kinds=binding["kinds"], fields={}, public_fields=[])
-        for key in ("token_url", "scope"):
+        for key in ("token_url", "token_path", "scope"):
             if key in auth:
                 spec[key] = auth[key]
         for field in definition["fields"]:

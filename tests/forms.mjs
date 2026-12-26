@@ -47,11 +47,15 @@ const fields = [
 ];
 assert.deepEqual(f.schema({ fields }), fixture.descriptor);
 for (const { input, expected } of fixture.connections) assert.deepEqual(f.connection(input), expected);
+assert.deepEqual(f.connection(fixture.tokenPath.input), fixture.tokenPath.expected);
 assert.deepEqual(f.provider(fixture.provider.input), fixture.provider.expected);
 for (const [path, fields] of fixture.reject) assert.throws(() => f.schema({ fields }), err => err.message.startsWith(path + ":"));
 assert.throws(() => f.schema({ fields: [], note: "é".repeat(16384) }), /32 KiB/);
 for (const [path, changes] of fixture.rejectConnection) {
   assert.throws(() => f.connection({ ...fixture.connections[0].input, ...changes }), err => err.message.startsWith(path + ":"));
+}
+for (const [path, changes] of fixture.rejectTokenPath) {
+  assert.throws(() => f.connection({ ...fixture.tokenPath.input, ...changes }), err => err.message.startsWith(path + ":"));
 }
 for (const [path, changes] of fixture.rejectProvider) {
   assert.throws(() => f.provider({ ...fixture.provider.input, ...changes }), err => err.message.startsWith(path + ":"));
