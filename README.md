@@ -133,6 +133,12 @@ The helpers check field names, roles and metadata. Always run `plugin pack`
 to check the complete manifest, including URLs, allowed headers and hosts.
 Hand-written fields and manifests remain supported.
 
+**Tokens from the service itself (SDK 0.9.0, Wormation 0.70+).** For
+`oauth2_client_credentials`, use `token_path` instead of `token_url` if each
+installation of a service issues its own tokens. The worker appends the path to
+the account's Service URL. This needs `service_url` and no fixed `origin`.
+Upgrade the packer, verifier, server and all workers first.
+
 ### Search and filter choices (0.4.0)
 
 Use Wormation 0.53.0 or later for dependent choices, approved worker
