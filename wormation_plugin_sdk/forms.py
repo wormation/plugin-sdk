@@ -145,10 +145,22 @@ def _validate_lookups(form):
         i = next((i for i, f in enumerate(fields) if f["name"] == target), None)
         require(key(name) and i is not None and fields[i]["type"] == "string" and "lookup" not in fields[i])
         require(only(d, "path", "query", "search", "page", "items", "within", "label", "value", "detail",
-                     "target", "connection", "when", "scope", "inherit")
+                     "target", "connection", "when", "scope", "inherit", "publicHost", "mapValues", "bodyMiB")
                 and pointer(d.get("items")) and pointer(d.get("value")) and pointer(d.get("detail", ""))
                 and _list(d.get("label"), pointer) and len(d["label"]) <= 2 and _string(d.get("path"))
                 and d["path"].startswith("/") and len(d["path"].encode()) <= 256 and ".." not in d["path"])
+        if "publicHost" in d:
+            host = d["publicHost"]
+            require(literal(host) and len(host) <= 253 and re.search(r"\.[a-z]{2,63}$", host)
+                    and all(re.fullmatch("[a-z0-9-]{1,63}", s) and not s.startswith("-") and not s.endswith("-")
+                            for s in host.split("."))
+                    and all(isinstance(r, dict) and r.get("publicHost") == host for r in routes.values())
+                    and not any("lookup" in f for f in fields)
+                    and not set(d).intersection(("target", "page", "search", "within"))
+                    and ("mapValues" not in d or (d["mapValues"] is True and re.fullmatch(r"/[^/~]+", d["items"])))
+                    and (d.get("bodyMiB", 2) == 2 or (d["bodyMiB"] == 10 and d.get("mapValues") and form.get("httpBodyMiB") == 10)))
+        else:
+            require("mapValues" not in d and "bodyMiB" not in d)
         params, parents = set(), set()
 
         def param(k):

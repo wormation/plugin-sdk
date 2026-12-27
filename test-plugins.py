@@ -49,6 +49,35 @@ requires = ["clock"]
     print(f"Verified {template.name} policy rejection and execution clock", flush=True)
 
 
+def check_public(template, server):
+    """A download-only kind can ask for a picker without general HTTP."""
+    shutil.copyfile(fixtures / "public.rs", template / "src/lib.rs")
+    run(template, "sh", "build.sh")
+    manifest = template / "public.toml"
+    policy = """id = "public"
+version = "1.0.0"
+protocol = "0.3.0"
+kinds = ["test.public"]
+hosts = ["feeds.example"]
+[execution."test.public"]
+automatic_retry = false
+requires = ["binary-download", "choices:id"]
+"""
+    pack = [server, "plugin", "pack", "--manifest", manifest, "--component",
+            "plugin.wasm", "--output", "public.wormation-plugin"]
+    for invalid, error in [
+        (policy.replace("feeds.example", "other.example"), "fixed host"),
+        (policy.replace(', "choices:id"', ''), "execution policies"),
+    ]:
+        manifest.write_text(invalid)
+        rejected = subprocess.run(pack, cwd=template, text=True, capture_output=True)
+        if not rejected.returncode or error not in rejected.stderr:
+            raise SystemExit(f"Unexpected public lookup validation: {rejected}")
+    manifest.write_text(policy)
+    run(template, *pack)
+    print("Verified public lookup host and independent grant", flush=True)
+
+
 def check_protected(template, server, language, env):
     """Prove that the distributed 0.3 bindings preserve the protected profile."""
     rust = language == "rust"
@@ -159,3 +188,6 @@ with tempfile.TemporaryDirectory() as temp:
         if os.getenv("WORMATION_TEST_V3") == "1" or release["extensions"]["wit-v3"]["server"]:
             check_extended(template, server)
             check_protected(template, server, language, env)
+            if language == "rust":
+                rust.write_text(manifest.replace('["guest"]', '["guest-v3", "forms"]'))
+                check_public(template, server)

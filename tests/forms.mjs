@@ -6,6 +6,13 @@ const fixture = JSON.parse(readFileSync(new URL("../fixtures/forms.json", import
 const lookups = JSON.parse(readFileSync(new URL("../fixtures/lookups.json", import.meta.url)));
 const cases = JSON.parse(readFileSync(new URL("../fixtures/declared-lookups.json", import.meta.url)));
 const base = {fields: cases.fields};
+const large = {...base, httpBodyMiB:10};
+const checkedPublic = f.withLookup(large, "id", cases.publicMap);
+assert.throws(() => f.withLookup(base, "id", cases.publicMap));
+assert.throws(() => f.withLookup(checkedPublic, "project", cases.valid[0]));
+for (const change of cases.invalidPublicOverrides) {
+  assert.throws(() => f.withLookup(large, "id", {...cases.publicMap, ...change}));
+}
 for (const d of cases.valid) {
   const form = f.withLookup(base, "id", d);
   assert.deepEqual(form.lookups.id, d);

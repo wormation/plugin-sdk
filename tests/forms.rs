@@ -13,6 +13,18 @@ fn declared_lookups() {
         assert!(with_lookup(form, "id", d.clone()).is_err());
     }
     let valid = &cases["valid"][0];
+    let public = &cases["publicMap"];
+    assert!(with_lookup(base.clone(), "id", public.clone()).is_err());
+    let large = json!({"fields":cases["fields"],"httpBodyMiB":10});
+    let checked = with_lookup(large.clone(), "id", public.clone()).unwrap();
+    assert!(with_lookup(checked, "project", valid.clone()).is_err());
+    for change in cases["invalidPublicOverrides"].as_array().unwrap() {
+        let mut d = public.clone();
+        d.as_object_mut()
+            .unwrap()
+            .extend(change.as_object().unwrap().clone());
+        assert!(with_lookup(large.clone(), "id", d).is_err(), "{change}");
+    }
     for change in cases["invalidOverrides"].as_array().unwrap() {
         let mut d = valid.clone();
         d.as_object_mut()

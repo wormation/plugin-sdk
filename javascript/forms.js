@@ -66,10 +66,19 @@ function validateLookups(form) {
     const i = form.fields.findIndex(f => f.name === target);
     const field = form.fields[i];
     require(key(name) && field?.type === "string" && !("lookup" in field));
-    require(only(d, ["path","query","search","page","items","within","label","value","detail","target","connection","when","scope","inherit"])
+    require(only(d, ["path","query","search","page","items","within","label","value","detail","target","connection","when","scope","inherit","publicHost","mapValues","bodyMiB"])
       && pointer(d.items) && pointer(d.value) && (!("detail" in d) || pointer(d.detail))
       && list(d.label, pointer) && d.label.length <= 2 && string(d.path)
       && d.path.startsWith("/") && utf8Length(d.path) <= 256 && !d.path.includes(".."));
+    if ("publicHost" in d) {
+      require(literal(d.publicHost) && d.publicHost.length <= 253 && /\.[a-z]{2,63}$/.test(d.publicHost)
+        && d.publicHost.split(".").every(s => /^[a-z0-9-]{1,63}$/.test(s) && !s.startsWith("-") && !s.endsWith("-"))
+        && Object.values(routes).every(route => route?.publicHost === d.publicHost)
+        && !form.fields.some(f => "lookup" in f)
+        && !["target","page","search","within"].some(k => k in d)
+        && (!("mapValues" in d) || (d.mapValues === true && /^\/[^/~]+$/.test(d.items)))
+        && (!("bodyMiB" in d) || d.bodyMiB === 2 || (d.bodyMiB === 10 && d.mapValues && form.httpBodyMiB === 10)));
+    } else require(!("mapValues" in d || "bodyMiB" in d));
     const params = new Set(), parents = new Set();
     function param(k) {
       require(string(k) && k.length <= 64 && /^[\w.-]+(?:\[[\w.-]+\]){0,8}$/.test(k)

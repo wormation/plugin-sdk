@@ -14,6 +14,12 @@ class Forms(unittest.TestCase):
             self.assertEqual(form["lookups"]["id"], d)
             self.assertRaises(ValueError, f.with_lookup, form, "id", d)
         valid = cases["valid"][0]
+        large = dict(base, httpBodyMiB=10)
+        checked = f.with_lookup(large, "id", cases["publicMap"])
+        self.assertRaises(ValueError, f.with_lookup, base, "id", cases["publicMap"])
+        self.assertRaises(ValueError, f.with_lookup, checked, "project", valid)
+        for change in cases["invalidPublicOverrides"]:
+            self.assertRaises(ValueError, f.with_lookup, large, "id", {**cases["publicMap"], **change})
         for change in cases["invalidOverrides"]:
             self.assertRaises(ValueError, f.with_lookup, base, "id", {**valid, **change})
         for name in ("missing", "scope", "group"):

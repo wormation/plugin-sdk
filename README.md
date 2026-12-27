@@ -10,7 +10,7 @@ your plugin depends on:
 | JavaScript | [`@wormation/plugin-sdk`](https://www.npmjs.com/package/@wormation/plugin-sdk) | `npm install @wormation/plugin-sdk` |
 | Python | [`wormation-plugin-sdk`](https://pypi.org/project/wormation-plugin-sdk/) | `python -m pip install wormation-plugin-sdk` |
 
-SDK 0.6.0 adds [service-specific lookups](#optional-remote-choices) to the
+SDK 0.10.0 adds [credential-free public lookups](#optional-remote-choices) to the
 [form helpers](#reusable-forms) in all three languages. Both WIT contracts
 are unchanged from [SDK 0.2.0](https://github.com/wormation/plugin-sdk/tree/v0.2.0).
 The default `wormation:node@0.2.0` contract (`plugin` world in `wit/node.wit`)
@@ -164,6 +164,24 @@ on a compatible packer, server and worker. Neither WIT contract changes.
 
 ### Optional remote choices
 
+**Public lookups (SDK 0.10.0, Wormation 0.71+).** On an unbound kind, set `publicHost`
+to a fixed manifest DNS host on every declaration. Use `items: "/data"` and
+`mapValues: true` for a keyed object or omit `mapValues` for arrays.
+Request `choices:<field>` per route. Public choices use no connection,
+paging or remote search. The default 2 MiB limit can be raised to 10 only
+on a public map with `bodyMiB: 10` and `httpBodyMiB: 10` on the form.
+See the [shared examples](fixtures/declared-lookups.json).
+
+| Declaration | Workflow capability | Worker response limit | Compatibility |
+|---|---|---|---|
+| Bound connection | `http` | 2 MiB | Wormation 0.62+, SDK 0.6+ |
+| Fixed public host | None for the picker | 2 MiB | Wormation 0.71+, SDK 0.10+ |
+| Large public map | Batched `http` with `http-body-10m` | 10 MiB per opted-in route | Same as fixed public host |
+
+Use protocol 0.3.0. Upgrade the packer, independent verifier, server, editor
+and all workers to Wormation 0.71.0+ before using public declarations.
+With SDK 0.9.0, write the JSON directly and validate it with the new packer.
+
 **Four parents (SDK 0.8.0, Wormation 0.68+).** A declared GET may use
 four distinct earlier fields, for example owner, repository, pull request
 and review. Count optional inputs and selectors too. Reusing the same
@@ -182,7 +200,7 @@ segment or `inherit`, a nonblank override disables the lookup. See the
 include up to eight nonempty bracketed parts within 64 ASCII bytes. Each
 route counts toward the limit of 16 per kind. Keep manual entry available.
 
-**Service-specific lookups (SDK 0.6.0).** Use Wormation 0.62.0 or later on
+**Connection-based lookups (SDK 0.6.0).** Use Wormation 0.62.0 or later on
 the packer, server, editor and all workers. To add a read-only GET to an
 existing string field, pass the form, field name and declaration
 to `forms::with_lookup` (Rust), `withLookup` (JavaScript) or `with_lookup`
@@ -350,7 +368,9 @@ python3 test-plugins.py
 
 The last step builds disposable copies of the pinned host and templates from
 the packaged SDKs. It checks the original forms, the [candidate form
-migrations](fixtures/forms/README.md) and both WIT worlds. Set
+migrations](fixtures/forms/README.md) and both WIT worlds. It also checks
+that a public picker on a download-only kind requires the declared host
+and its own grant without requesting workflow HTTP. Set
 `WORMATION_SERVER` to test an existing binary instead.
 CI archives the four artifacts and `release.json` with source and WIT hashes.
 
