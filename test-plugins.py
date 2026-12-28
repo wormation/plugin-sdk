@@ -187,6 +187,12 @@ with tempfile.TemporaryDirectory() as temp:
         print(f"Verified {language} 0.3.0 component", flush=True)
         if os.getenv("WORMATION_TEST_V3") == "1" or release["extensions"]["wit-v3"]["server"]:
             check_extended(template, server)
+            entry = {"rust": "src/lib.rs", "javascript": "clock.js", "python": "clock.py"}[language]
+            source = template / entry
+            shutil.copyfile(fixtures / ("metadata" + source.suffix), source)
+            run(template, "sh", "build.sh", *([] if language == "rust" else ["clock"]), **env)
+            guest = template / ("plugin.wasm" if language == "rust" else "clock.wasm")
+            run(template, "python3", fixtures / "check_metadata.py", server, guest)
             check_protected(template, server, language, env)
             if language == "rust":
                 rust.write_text(manifest.replace('["guest"]', '["guest-v3", "forms"]'))

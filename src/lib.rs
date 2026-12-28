@@ -24,6 +24,22 @@ pub mod guest_v3 {
     });
 
     pub use wormation::node::{host, types::*};
+
+    /// Host-provided values for this invocation. Run and node IDs are in `Context`.
+    #[derive(Debug, serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct ExecutionMetadata {
+        /// Public Admin UI origin, without a trailing slash. Absent when unavailable.
+        pub admin_ui_url: Option<String>,
+        pub manual: bool,
+        pub timezone: String,
+    }
+
+    /// Requires `executionMetadata: true`, `expressions` and a current input source.
+    pub fn execution_metadata(origin: &Source) -> Result<ExecutionMetadata, String> {
+        let json = host::render("$execution", origin)?;
+        serde_json::from_str(&json).map_err(|_| "Invalid execution metadata".into())
+    }
 }
 
 #[cfg(feature = "guest")]

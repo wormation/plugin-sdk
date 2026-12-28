@@ -56,13 +56,13 @@ def verify():
         path = dist / name
         expected = contracts.copy()
         if name.endswith(".crate"):
-            helpers = ["src/forms.rs", "src/forms/connections.rs", "src/forms/lookup_schema.rs"]
+            helpers = ["src/lib.rs", "src/forms.rs", "src/forms/connections.rs", "src/forms/lookup_schema.rs"]
         elif name.endswith(".tgz"):
-            helpers = ["javascript/forms.js"]
+            helpers = ["javascript/forms.js", "javascript/v3/metadata.js", "javascript/v3/metadata.d.ts"]
         else:
-            helpers = ["wormation_plugin_sdk/forms.py"]
+            helpers = ["wormation_plugin_sdk/forms.py", "wormation_plugin_sdk/v3/metadata.py"]
         for helper in helpers:
-            entry = "forms.py" if name.endswith(".whl") else helper
+            entry = helper.removeprefix("wormation_plugin_sdk/") if name.endswith(".whl") else helper
             expected[entry] = Path(helper).read_bytes()
         if name.endswith(".whl"):
             with zipfile.ZipFile(path) as archive:

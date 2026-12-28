@@ -10,8 +10,7 @@ your plugin depends on:
 | JavaScript | [`@wormation/plugin-sdk`](https://www.npmjs.com/package/@wormation/plugin-sdk) | `npm install @wormation/plugin-sdk` |
 | Python | [`wormation-plugin-sdk`](https://pypi.org/project/wormation-plugin-sdk/) | `python -m pip install wormation-plugin-sdk` |
 
-SDK 0.10.0 adds [credential-free public lookups](#optional-remote-choices) to the
-[form helpers](#reusable-forms) in all three languages. Both WIT contracts
+SDK 0.11.0 adds [execution metadata](#execution-metadata) in all three languages. Both WIT contracts
 are unchanged from [SDK 0.2.0](https://github.com/wormation/plugin-sdk/tree/v0.2.0).
 The default `wormation:node@0.2.0` contract (`plugin` world in `wit/node.wit`)
 works with Wormation 0.26 and later.
@@ -95,6 +94,26 @@ For other agents, or to pick individual skills, run
   package's parent directory via `componentize -p`.
 - Add the package's `stubs/` directory to your editor's search path only, not
   to the build.
+
+### Execution metadata
+
+On Wormation 0.73.0+ with protocol 0.3, set `executionMetadata: true`
+at the top level of the config schema. Declare `expressions` in the descriptor
+and `requires = ["expressions", "execution-metadata"]` in the manifest alongside
+any other requirements. Use an input source in the current window:
+
+| Language | Helper | Admin UI origin |
+|---|---|---|
+| Rust | `wormation_plugin_sdk::guest_v3::execution_metadata(&origin)?` | `admin_ui_url: Option<String>` |
+| JavaScript | `executionMetadata(origin)` from `@wormation/plugin-sdk/v3/metadata` | `adminUiUrl` |
+| Python | `execution_metadata(origin)` from `wormation_plugin_sdk.v3.metadata` | `["adminUiUrl"]` |
+
+These call `render("$execution", origin)` and decode JSON. The public origin
+comes from the worker's `WORMATION_PUBLIC_BASE_URL` and has no trailing slash.
+If it is null, skip link generation or report a configuration error. The
+other fields are `manual` (boolean) and `timezone` (IANA name). The execution
+context already includes the run and node IDs. Links require sign-in.
+Upgrade packers, servers and workers before deploying a package that opts in.
 
 ### Reusable forms
 
@@ -301,11 +320,11 @@ specific installed version with the operation revoked as well as approved.
   guest file buffers. Return downloaded references as `binary` on an output
   item. Upload only an original item's `binary.id`, with its source port and
   index.
-- `approval` sends one notification for the configured Approval node. Put
-  `{"$approval":"approve"}` and `{"$approval":"reject"}` in the JSON payload as
-  button ID placeholders; the host owns the signed callbacks.
-- Transfers and notifications need explicit per-kind grants and cannot use
-  batch mode. Uploads and notifications must disable automatic retry.
+- Transfers need explicit per-kind grants and cannot use batch mode.
+  Uploads must disable automatic retry.
+- Wormation 0.73.0 removes `approval` and `signed-response`. Use
+  [execution metadata](#execution-metadata) to send a review link before
+  the built-in Approval node. Reviewers sign in to Wormation to decide.
 
 #### Callback triggers
 
@@ -372,6 +391,7 @@ migrations](fixtures/forms/README.md) and both WIT worlds. It also checks
 that a public picker on a download-only kind requires the declared host
 and its own grant without requesting workflow HTTP. Set
 `WORMATION_SERVER` to test an existing binary instead.
+The [metadata fixtures](fixtures/v3/) require Wormation 0.73.0 or later.
 CI archives the four artifacts and `release.json` with source and WIT hashes.
 
 ### Release
