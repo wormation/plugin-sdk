@@ -59,6 +59,8 @@ function validateLookups(form) {
   // The componentizer's JS engine lacks Unicode property escapes.
   const literal = s => string(s) && !s.includes("{{") && !/[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(s);
   const pointer = s => literal(s) && utf8Length(s) <= 256 && (!s || s.startsWith("/")) && !/~(?![01])/.test(s);
+  // One type, or 2 to 16 distinct types that share the route.
+  const connections = d => Array.isArray(d.connection) ? d.connection : [d.connection];
   const prior = [];
   for (const [name, d] of Object.entries(routes)) {
     const require = ok => check(ok, `lookups.${name}`, "invalid declaration, target or parent");
@@ -94,7 +96,9 @@ function validateLookups(form) {
       require(parents.size <= 4);
     }
     if ("target" in d) {
-      require(key(d.target) && key(d.connection) && object(d.when) && Object.keys(d.when).length);
+      const ids = connections(d);
+      require(key(d.target) && ids.every(key) && new Set(ids).size === ids.length && ids.length <= 16
+        && (ids.length > 1 || !Array.isArray(d.connection)) && object(d.when) && Object.keys(d.when).length);
       for (const [k, values] of Object.entries(d.when)) {
         parent(k);
         const f = form.fields.find(f => f.name === k);
@@ -108,7 +112,7 @@ function validateLookups(form) {
       } else require(!("inherit" in d));
     } else require(!["when","connection","scope","inherit"].some(k => k in d));
     for (const [t, old] of prior) if (t === target) {
-      require(old.target && d.target && (old.connection !== d.connection ||
+      require(old.target && d.target && (!connections(d).some(id => connections(old).includes(id)) ||
         Object.entries(d.when).some(([k, vs]) => Array.isArray(old.when[k]) && vs.every(v => !old.when[k].includes(v)))));
     }
     prior.push([target,d]);
@@ -252,6 +256,31 @@ const help = (key, value) => helpLimits.has(key) && plain(value) && nonempty(val
   && [...value].length <= helpLimits.get(key);
 const publicValue = (value, max) => plain(value) && utf8Length(value) <= max;
 
+function checkChoices(path, field) {
+  const choices = new Set();
+  for (const [j, choice] of (field.options ?? []).entries()) {
+    check(help("label", choice?.label) && nonempty(choice.value) && publicValue(choice.value, 100) && Object.keys(choice).length === 2
+      && !choices.has(choice.value), `${path}.options[${j}]`, "invalid or duplicate choice");
+    choices.add(choice.value);
+  }
+  if (choices.size && "default" in field) check(choices.has(field.default), `${path}.default`, "unknown choice");
+}
+
+// Offer HMAC-SHA256 only, unless the publisher lists the permitted methods.
+function signatureMethod(meta) {
+  const path = "credential_types.fields.signature_method";
+  check(object(meta) && Object.entries(meta).every(([k, v]) => k === "name" && nonempty(v)
+    || k === "default" && string(v) || k === "options" && Array.isArray(v) && v.length > 0 || help(k, v)),
+    path, "expected field metadata");
+  const field = { name: "signature_method", label: "Signature method", secret: false, default: "HMAC-SHA256",
+    options: [option("HMAC-SHA256", "HMAC-SHA256")], ...meta };
+  for (const [j, choice] of field.options.entries()) {
+    check(["HMAC-SHA256", "HMAC-SHA1"].includes(choice?.value), `${path}.options[${j}]`, "expected HMAC-SHA256 or HMAC-SHA1");
+  }
+  checkChoices(path, field);
+  return field;
+}
+
 export function connection(spec) {
   const { id, label, kind, expose = false, public_fields = [] } = spec;
   const credential_bindings = bindings(spec, [id]);
@@ -295,6 +324,8 @@ export function connection(spec) {
     auth.name = spec.header;
     roles = [["value", "API key", true]];
   } else if (kind === "basic") roles = [["username", "Username", false], ["password", "Password", true]];
+  else if (kind === "oauth1") roles = [["consumer_key", "Consumer key", false], ["consumer_secret", "Consumer secret", true],
+    ["token", "Access token", true], ["token_secret", "Access token secret", true]];
   else if (oauth && (nonempty(spec.token_url) || nonempty(spec.token_path))) {
     for (const key of ["token_url", "token_path"]) if (key in spec) auth[key] = spec[key];
     if ("scope" in spec) auth.scope = spec.scope;
@@ -303,7 +334,8 @@ export function connection(spec) {
   if ("fields" in spec) {
     check(object(spec.fields), "credential_types.fields", "expected field metadata");
     for (const key of Object.keys(spec.fields)) {
-      check(roles.some(([role]) => role === key), `credential_types.fields.${key}`, "unknown role");
+      check(roles.some(([role]) => role === key) || kind === "oauth1" && key === "signature_method",
+        `credential_types.fields.${key}`, "unknown role");
     }
   }
   const names = new Set();
@@ -318,7 +350,17 @@ export function connection(spec) {
     auth[role] = name;
     return { name, label, secret, ...meta };
   });
-  check(Array.isArray(public_fields) && public_fields.length <= 8, "credential_types.public_fields", "expected at most eight fields");
+  // The signature method counts toward the host's limit of eight connection fields.
+  const limit = kind === "oauth1" ? 7 : 8;
+  if (kind === "oauth1") {
+    const field = signatureMethod(spec.fields && "signature_method" in spec.fields ? spec.fields.signature_method : {});
+    check(fieldName(field.name) && !names.has(field.name),
+      "credential_types.fields.signature_method.name", "invalid or duplicate name");
+    names.add(field.name);
+    auth.signature_method = field.name;
+    fields.push(field);
+  }
+  check(Array.isArray(public_fields) && public_fields.length <= limit, "credential_types.public_fields", `expected at most ${limit} fields`);
   for (const [i, field] of public_fields.entries()) {
     const path = `credential_types.public_fields[${i}]`;
     check(fieldName(field?.name) && !names.has(field.name) && nonempty(field.label), path, "expected unique public field metadata");
@@ -327,13 +369,7 @@ export function connection(spec) {
         || key === "required" && typeof value === "boolean" || key === "default" && publicValue(value, 1024)
         || key === "options" && Array.isArray(value) && value.length <= 32, `${path}.${key}`, "expected public field metadata");
     }
-    const choices = new Set();
-    for (const [j, choice] of (field.options ?? []).entries()) {
-      check(help("label", choice?.label) && nonempty(choice.value) && publicValue(choice.value, 100) && Object.keys(choice).length === 2
-        && !choices.has(choice.value), `${path}.options[${j}]`, "invalid or duplicate choice");
-      choices.add(choice.value);
-    }
-    if (choices.size && "default" in field) check(choices.has(field.default), `${path}.default`, "unknown choice");
+    checkChoices(path, field);
     names.add(field.name);
     fields.push({ ...field, secret: false });
   }

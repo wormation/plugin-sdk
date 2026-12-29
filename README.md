@@ -10,7 +10,7 @@ your plugin depends on:
 | JavaScript | [`@wormation/plugin-sdk`](https://www.npmjs.com/package/@wormation/plugin-sdk) | `npm install @wormation/plugin-sdk` |
 | Python | [`wormation-plugin-sdk`](https://pypi.org/project/wormation-plugin-sdk/) | `python -m pip install wormation-plugin-sdk` |
 
-SDK 0.12.0 adds [column mapping lookups](#optional-remote-choices) in all three languages. Both WIT contracts
+SDK 0.13.0 adds [OAuth 1.0a connections](#reusable-forms) and [shared lookups](#optional-remote-choices) in all three languages. Both WIT contracts
 are unchanged from [SDK 0.2.0](https://github.com/wormation/plugin-sdk/tree/v0.2.0).
 The default `wormation:node@0.2.0` contract (`plugin` world in `wit/node.wit`)
 works with Wormation 0.26 and later.
@@ -158,6 +158,28 @@ installation of a service issues its own tokens. The worker appends the path to
 the account's Service URL. This needs `service_url` and no fixed `origin`.
 Upgrade the packer, verifier, server and all workers first.
 
+**OAuth 1.0a (SDK 0.13.0, Wormation 0.78+).** Use `kind: "oauth1"` in
+`connection` for services that issue a consumer key, consumer secret, access
+token and token secret. The worker signs each request; the guest sees neither
+the secrets nor the signature. Rename or relabel the roles `consumer_key`,
+`consumer_secret`, `token` and `token_secret` in `fields`. Users pick the
+signature method in an extra public field. It offers only HMAC-SHA256 by default.
+To allow HMAC-SHA1 for older services, list both:
+
+```js
+f.connection({
+  kind: "oauth1", id: "integration", label: "Shop integration", kinds: ["shop.orders"],
+  service_url: { label: "Shop URL", path: true },
+  fields: { signature_method: { options: [
+    f.option("HMAC-SHA256", "HMAC-SHA256 (recommended)"),
+    f.option("HMAC-SHA1", "HMAC-SHA1 (older services)"),
+  ] } },
+});
+```
+
+This kind allows up to seven `public_fields`. Upgrade the packer, verifier,
+server and all workers first. See [request signing](https://docs.wormation.com/wormation/next/development/plugin-auth.html#oauth1).
+
 ### Search and filter choices (0.4.0)
 
 Use Wormation 0.53.0 or later for dependent choices, approved worker
@@ -182,6 +204,13 @@ protocol 0.3.0 and `dependent-choices` in that kind's manifest `requires`
 on a compatible packer, server and worker. Neither WIT contract changes.
 
 ### Optional remote choices
+
+**Shared lookups (SDK 0.13.0, Wormation 0.78+).** A scoped route can serve
+2 to 16 connection types that use the same path, for example
+`connection: ["paas", "oauth1"]`. Bind every listed type to the kind. The route
+is approved once and counts once toward the limit of 16. Routes for the same
+field that share a type need disjoint `when` values. Upgrade the packer,
+verifier, server, editor and all workers first.
 
 **Column mapping (SDK 0.12.0, Wormation 0.77+).** A declared lookup can target a `keyValue`
 field with `widget: "columnMapping"`, `expression: true` and
@@ -395,7 +424,8 @@ The last step builds disposable copies of the pinned host and templates from
 the packaged SDKs. It checks the original forms, the [candidate form
 migrations](fixtures/forms/README.md) and both WIT worlds. It also checks
 that a public picker on a download-only kind requires the declared host
-and its own grant without requesting workflow HTTP. Set
+and its own grant without requesting workflow HTTP, and that the host accepts a
+generated OAuth 1.0a type with a shared lookup. Set
 `WORMATION_SERVER` to test an existing binary instead.
 The [metadata fixtures](fixtures/v3/) require Wormation 0.73.0 or later.
 CI archives the four artifacts and `release.json` with source and WIT hashes.

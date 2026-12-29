@@ -52,6 +52,67 @@ fn field_name(name: &str) -> bool {
         )
 }
 
+// The host rejects any other OAuth 1.0a signature method.
+const SIGNATURE_METHODS: [&str; 2] = ["HMAC-SHA256", "HMAC-SHA1"];
+
+fn check_choices(path: &str, field: &Value) -> Result<(), String> {
+    let Some(options) = field["options"].as_array() else {
+        return Ok(());
+    };
+    let mut choices = BTreeSet::new();
+    for (j, choice) in options.iter().enumerate() {
+        if !help("label", &choice["label"])
+            || !text(&choice["value"])
+            || !public_value(&choice["value"], 100)
+            || choice.as_object().unwrap().len() != 2
+            || !choices.insert(choice["value"].as_str().unwrap())
+        {
+            return Err(format!("{path}.options[{j}]: invalid or duplicate choice"));
+        }
+    }
+    if !options.is_empty()
+        && field["default"]
+            .as_str()
+            .is_some_and(|v| !choices.contains(v))
+    {
+        return Err(format!("{path}.default: unknown choice"));
+    }
+    Ok(())
+}
+
+/// Offer HMAC-SHA256 only, unless the publisher lists the permitted methods.
+fn signature_method(metadata: Option<&Value>) -> Result<Value, String> {
+    let path = "credential_types.fields.signature_method";
+    let mut field = json!({"name":"signature_method","label":"Signature method","secret":false,
+        "default":"HMAC-SHA256","options":[{"value":"HMAC-SHA256","label":"HMAC-SHA256"}]});
+    if let Some(metadata) = metadata {
+        let map = metadata
+            .as_object()
+            .filter(|m| {
+                m.iter().all(|(k, v)| match k.as_str() {
+                    "name" => text(v),
+                    "default" => v.is_string(),
+                    "options" => v.as_array().is_some_and(|v| !v.is_empty()),
+                    _ => help(k, v),
+                })
+            })
+            .ok_or_else(|| format!("{path}: expected field metadata"))?;
+        field.as_object_mut().unwrap().extend(map.clone());
+    }
+    for (j, choice) in field["options"].as_array().unwrap().iter().enumerate() {
+        if !choice["value"]
+            .as_str()
+            .is_some_and(|v| SIGNATURE_METHODS.contains(&v))
+        {
+            return Err(format!(
+                "{path}.options[{j}]: expected HMAC-SHA256 or HMAC-SHA1"
+            ));
+        }
+    }
+    check_choices(path, &field)?;
+    Ok(field)
+}
+
 fn bindings(spec: &Value, types: &[&str]) -> Result<Value, String> {
     let kinds = spec["kinds"]
         .as_array()
@@ -264,6 +325,12 @@ pub fn connection(spec: &Value) -> Result<Value, String> {
             ("username", "Username", false),
             ("password", "Password", true),
         ],
+        "oauth1" => &[
+            ("consumer_key", "Consumer key", false),
+            ("consumer_secret", "Consumer secret", true),
+            ("token", "Access token", true),
+            ("token_secret", "Access token secret", true),
+        ],
         "oauth2_client_credentials" if text(&spec["token_url"]) || text(&spec["token_path"]) => {
             for key in ["token_url", "token_path"] {
                 if let Some(value) = spec.get(key) {
@@ -285,7 +352,9 @@ pub fn connection(spec: &Value) -> Result<Value, String> {
             .as_object()
             .ok_or("credential_types.fields: expected field metadata")?;
         for key in metadata.keys() {
-            if !roles.iter().any(|(role, _, _)| role == key) {
+            if !roles.iter().any(|(role, _, _)| role == key)
+                && !(kind == "oauth1" && key == "signature_method")
+            {
                 return Err(format!("credential_types.fields.{key}: unknown role"));
             }
         }
@@ -319,11 +388,28 @@ pub fn connection(spec: &Value) -> Result<Value, String> {
         }
         fields.push(field);
     }
+    // The signature method counts toward the host's limit of eight connection fields.
+    let mut limit = 8;
+    let method;
+    if kind == "oauth1" {
+        method = signature_method(spec["fields"].get("signature_method"))?;
+        let name = method["name"].as_str().unwrap();
+        if !field_name(name) || !names.insert(name) {
+            return Err(
+                "credential_types.fields.signature_method.name: invalid or duplicate name".into(),
+            );
+        }
+        auth["signature_method"] = name.into();
+        fields.push(method.clone());
+        limit = 7;
+    }
     if let Some(extra) = spec.get("public_fields") {
         for (index, field) in extra
             .as_array()
-            .filter(|fields| fields.len() <= 8)
-            .ok_or("credential_types.public_fields: expected at most eight fields")?
+            .filter(|fields| fields.len() <= limit)
+            .ok_or_else(|| {
+                format!("credential_types.public_fields: expected at most {limit} fields")
+            })?
             .iter()
             .enumerate()
         {
@@ -343,26 +429,7 @@ pub fn connection(spec: &Value) -> Result<Value, String> {
                     return Err(format!("{path}.{key}: expected public field metadata"));
                 }
             }
-            if let Some(options) = field["options"].as_array() {
-                let mut choices = BTreeSet::new();
-                for (j, choice) in options.iter().enumerate() {
-                    if !help("label", &choice["label"])
-                        || !text(&choice["value"])
-                        || !public_value(&choice["value"], 100)
-                        || choice.as_object().unwrap().len() != 2
-                        || !choices.insert(choice["value"].as_str().unwrap())
-                    {
-                        return Err(format!("{path}.options[{j}]: invalid or duplicate choice"));
-                    }
-                }
-                if !options.is_empty()
-                    && field["default"]
-                        .as_str()
-                        .is_some_and(|v| !choices.contains(v))
-                {
-                    return Err(format!("{path}.default: unknown choice"));
-                }
-            }
+            check_choices(&path, field)?;
             let mut field = field.clone();
             field["secret"] = false.into();
             fields.push(field);

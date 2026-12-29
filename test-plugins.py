@@ -78,6 +78,58 @@ requires = ["binary-download", "choices:id"]
     print("Verified public lookup host and independent grant", flush=True)
 
 
+def toml(value):
+    """Render JSON-like data as an inline TOML value."""
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{key} = {toml(v)}" for key, v in value.items()) + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join(map(toml, value)) + "]"
+    return json.dumps(value)
+
+
+def check_oauth1(template, server):
+    """The host accepts the generated OAuth 1.0a type and a lookup shared with a second type."""
+    shutil.copyfile(fixtures / "oauth1.rs", template / "src/lib.rs")
+    run(template, "sh", "build.sh")
+    fragment = json.loads((fixtures.parent / "forms.json").read_text())["oauth1"][1]["expected"]
+    kinds = fragment["credential_bindings"][0]["kinds"]
+    token = {"id": "token", "label": "Shop token", "service_url": {"path": True},
+             "fields": [{"name": "token", "label": "Access token", "secret": True}],
+             "auth": {"kind": "bearer", "token": "token"}}
+    types = "credential_types = " + toml([token, *fragment["credential_types"]])
+    bindings = "credential_bindings = " + toml(
+        [{"type": "token", "kinds": kinds, "required": False}, *fragment["credential_bindings"]])
+    manifest = template / "oauth1.toml"
+    policy = f"""id = "signed"
+version = "1.0.0"
+protocol = "0.3.0"
+kinds = {toml(kinds)}
+hosts_from_credentials = true
+{types}
+{bindings}
+[execution."{kinds[0]}"]
+automatic_retry = false
+requires = ["http", "choices:products"]
+"""
+    pack = [server, "plugin", "pack", "--manifest", manifest, "--component",
+            "plugin.wasm", "--output", "oauth1.wormation-plugin"]
+    for old, new in [
+        ('value = "HMAC-SHA1"', 'value = "PLAINTEXT"'),
+        ('token_secret = "token_secret"', 'token_secret = "access_token"'),
+        ('type = "token"', 'type = "missing"'),
+        (', "choices:products"', ''),
+    ]:
+        assert old in policy
+        manifest.write_text(policy.replace(old, new))
+        rejected = subprocess.run(pack, cwd=template, text=True, capture_output=True)
+        if not rejected.returncode:
+            raise SystemExit(f"Host accepted an invalid OAuth 1.0a manifest: {new or old}")
+        print(f"Rejected {new or 'missing grant'}: {rejected.stderr.strip()}", flush=True)
+    manifest.write_text(policy)
+    run(template, *pack)
+    print("Verified OAuth 1.0a type and shared lookup", flush=True)
+
+
 def check_protected(template, server, language, env):
     """Prove that the distributed 0.3 bindings preserve the protected profile."""
     rust = language == "rust"
@@ -197,3 +249,4 @@ with tempfile.TemporaryDirectory() as temp:
             if language == "rust":
                 rust.write_text(manifest.replace('["guest"]', '["guest-v3", "forms"]'))
                 check_public(template, server)
+                check_oauth1(template, server)

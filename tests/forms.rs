@@ -34,6 +34,25 @@ fn declared_lookups() {
             .extend(change.as_object().unwrap().clone());
         assert!(with_lookup(large.clone(), "id", d).is_err(), "{change}");
     }
+    let route = |connection: &Value| {
+        let mut d = cases["shared"].clone();
+        d["connection"] = connection.clone();
+        d
+    };
+    let shared = with_lookup(base.clone(), "first", cases["shared"].clone()).unwrap();
+    assert_eq!(shared["lookups"]["first"], cases["shared"]);
+    for c in cases["disjointConnections"].as_array().unwrap() {
+        with_lookup(shared.clone(), "second", route(c)).unwrap();
+    }
+    for c in cases["overlappingConnections"].as_array().unwrap() {
+        assert!(
+            with_lookup(shared.clone(), "second", route(c)).is_err(),
+            "{c}"
+        );
+    }
+    for c in cases["invalidConnections"].as_array().unwrap() {
+        assert!(with_lookup(base.clone(), "first", route(c)).is_err(), "{c}");
+    }
     for change in cases["invalidOverrides"].as_array().unwrap() {
         let mut d = valid.clone();
         d.as_object_mut()
@@ -142,7 +161,10 @@ fn common_contract() {
         schema(json!({"fields":fields})).unwrap(),
         fixture["descriptor"]
     );
-    for case in fixture["connections"].as_array().unwrap() {
+    for case in ["connections", "oauth1"]
+        .iter()
+        .flat_map(|key| fixture[key].as_array().unwrap())
+    {
         assert_eq!(connection(&case["input"]).unwrap(), case["expected"]);
     }
     assert_eq!(
@@ -169,6 +191,7 @@ fn common_contract() {
             &fixture["tokenPath"]["input"],
             connection,
         ),
+        ("rejectOauth1", &fixture["oauth1"][0]["input"], connection),
         ("rejectProvider", &fixture["provider"]["input"], provider),
     ] {
         for case in fixture[cases].as_array().unwrap() {
@@ -177,7 +200,7 @@ fn common_contract() {
                 .unwrap()
                 .extend(case[1].as_object().unwrap().clone());
             let error = build(&bad).unwrap_err();
-            assert_eq!(error.split(':').next(), case[0].as_str());
+            assert_eq!(error.split(':').next(), case[0].as_str(), "{case}");
         }
     }
 }

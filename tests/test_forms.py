@@ -26,6 +26,14 @@ class Forms(unittest.TestCase):
         self.assertRaises(ValueError, f.with_lookup, checked, "project", valid)
         for change in cases["invalidPublicOverrides"]:
             self.assertRaises(ValueError, f.with_lookup, large, "id", {**cases["publicMap"], **change})
+        shared = f.with_lookup(base, "first", cases["shared"])
+        self.assertEqual(shared["lookups"]["first"], cases["shared"])
+        for connection in cases["disjointConnections"]:
+            f.with_lookup(shared, "second", {**cases["shared"], "connection": connection})
+        for connection in cases["overlappingConnections"]:
+            self.assertRaises(ValueError, f.with_lookup, shared, "second", {**cases["shared"], "connection": connection})
+        for connection in cases["invalidConnections"]:
+            self.assertRaises(ValueError, f.with_lookup, base, "first", {**cases["shared"], "connection": connection})
         for change in cases["invalidOverrides"]:
             self.assertRaises(ValueError, f.with_lookup, base, "id", {**valid, **change})
         for name in ("missing", "scope", "group"):
@@ -72,7 +80,7 @@ class Forms(unittest.TestCase):
             *f.paging([f.when(f.number("offset", "Offset", default=0, description="From 0 to 99."), "all", ["false"])], ["list"]),
         ]
         self.assertEqual(f.schema({"fields": fields}), fixture["descriptor"])
-        for case in fixture["connections"]:
+        for case in fixture["connections"] + fixture["oauth1"]:
             self.assertEqual(f.connection(case["input"]), case["expected"])
         self.assertEqual(f.connection(fixture["tokenPath"]["input"]), fixture["tokenPath"]["expected"])
         self.assertEqual(f.provider(fixture["provider"]["input"]), fixture["provider"]["expected"])
@@ -89,6 +97,7 @@ class Forms(unittest.TestCase):
         for cases, base, build in (
             ("rejectConnection", fixture["connections"][0]["input"], f.connection),
             ("rejectTokenPath", fixture["tokenPath"]["input"], f.connection),
+            ("rejectOauth1", fixture["oauth1"][0]["input"], f.connection),
             ("rejectProvider", fixture["provider"]["input"], f.provider),
         ):
             for path, changes in fixture[cases]:

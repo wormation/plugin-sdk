@@ -135,6 +135,11 @@ def _validate_lookups(form):
     def pointer(s):
         return literal(s) and len(s.encode()) <= 256 and (not s or s.startswith("/")) and not re.search(r"~(?![01])", s)
 
+    def connections(d):
+        """One type, or 2 to 16 distinct types that share the route."""
+        ids = d.get("connection")
+        return ids if isinstance(ids, list) else [ids]
+
     prior = []
     for name, d in routes.items():
         def require(ok):
@@ -178,7 +183,10 @@ def _validate_lookups(form):
             require(len(parents) <= 4)
 
         if "target" in d:
-            require(key(target) and key(d.get("connection")) and isinstance(d.get("when"), dict) and d["when"])
+            ids = connections(d)
+            require(key(target) and all(map(key, ids)) and len(set(ids)) == len(ids) <= 16
+                    and (len(ids) > 1 or not isinstance(d.get("connection"), list))
+                    and isinstance(d.get("when"), dict) and d["when"])
             for k, values in d["when"].items():
                 parent(k)
                 f = next(f for f in fields if f["name"] == k)
@@ -195,7 +203,7 @@ def _validate_lookups(form):
             require(not {"scope", "inherit", "when", "connection"}.intersection(d))
         for t, old in prior:
             if t == target:
-                require("target" in old and "target" in d and (old["connection"] != d["connection"]
+                require("target" in old and "target" in d and (set(connections(old)).isdisjoint(connections(d))
                         or any(k in old["when"] and set(vs).isdisjoint(old["when"][k]) for k, vs in d["when"].items())))
         prior.append((target, d))
         for segment in d["path"][1:].split("/"):
@@ -357,6 +365,33 @@ def _public_value(value, maximum):
     return _plain(value) and len(value.encode()) <= maximum
 
 
+def _check_choices(path, field):
+    choices = set()
+    for j, choice in enumerate(field.get("options", [])):
+        _check(isinstance(choice, dict) and len(choice) == 2 and _help("label", choice.get("label"))
+               and _nonempty(choice.get("value")) and _public_value(choice["value"], 100) and choice["value"] not in choices,
+               f"{path}.options[{j}]", "invalid or duplicate choice")
+        choices.add(choice["value"])
+    if choices and "default" in field:
+        _check(field["default"] in choices, f"{path}.default", "unknown choice")
+
+
+def _signature_method(meta):
+    """Offer HMAC-SHA256 only, unless the publisher lists the permitted methods."""
+    path = "credential_types.fields.signature_method"
+    _check(isinstance(meta, dict) and all(
+        k == "name" and _nonempty(v) or k == "default" and _string(v)
+        or k == "options" and isinstance(v, list) and v or _help(k, v) for k, v in meta.items()),
+        path, "expected field metadata")
+    field = {"name": "signature_method", "label": "Signature method", "secret": False, "default": "HMAC-SHA256",
+             "options": [option("HMAC-SHA256", "HMAC-SHA256")], **meta}
+    for j, choice in enumerate(field["options"]):
+        _check(isinstance(choice, dict) and choice.get("value") in ("HMAC-SHA256", "HMAC-SHA1"),
+               f"{path}.options[{j}]", "expected HMAC-SHA256 or HMAC-SHA1")
+    _check_choices(path, field)
+    return field
+
+
 def connection(spec):
     bindings = _bindings(spec, [spec.get("id")])
     for key in spec:
@@ -404,6 +439,9 @@ def connection(spec):
         roles = [("value", "API key", True)]
     elif kind == "basic":
         roles = [("username", "Username", False), ("password", "Password", True)]
+    elif kind == "oauth1":
+        roles = [("consumer_key", "Consumer key", False), ("consumer_secret", "Consumer secret", True),
+                 ("token", "Access token", True), ("token_secret", "Access token secret", True)]
     elif oauth and (_nonempty(spec.get("token_url")) or _nonempty(spec.get("token_path"))):
         auth.update({key: spec[key] for key in ("token_url", "token_path") if key in spec})
         if "scope" in spec:
@@ -414,7 +452,8 @@ def connection(spec):
     metadata = spec.get("fields", {})
     _check(isinstance(metadata, dict), "credential_types.fields", "expected field metadata")
     for key in metadata:
-        _check(any(role == key for role, _, _ in roles), f"credential_types.fields.{key}", "unknown role")
+        _check(any(role == key for role, _, _ in roles) or kind == "oauth1" and key == "signature_method",
+               f"credential_types.fields.{key}", "unknown role")
     names = set()
     fields = []
     for role, label, secret in roles:
@@ -427,8 +466,18 @@ def connection(spec):
         names.add(name)
         auth[role] = name
         fields.append({"name": name, "label": label, "secret": secret, **meta})
+    # The signature method counts toward the host's limit of eight connection fields.
+    limit = 7 if kind == "oauth1" else 8
+    if kind == "oauth1":
+        field = _signature_method(metadata.get("signature_method", {}))
+        _check(_field_name(field["name"]) and field["name"] not in names,
+               "credential_types.fields.signature_method.name", "invalid or duplicate name")
+        names.add(field["name"])
+        auth["signature_method"] = field["name"]
+        fields.append(field)
     extra = spec.get("public_fields", [])
-    _check(isinstance(extra, list) and len(extra) <= 8, "credential_types.public_fields", "expected at most eight fields")
+    _check(isinstance(extra, list) and len(extra) <= limit,
+           "credential_types.public_fields", f"expected at most {limit} fields")
     for index, field in enumerate(extra):
         path = f"credential_types.public_fields[{index}]"
         _check(isinstance(field, dict) and _field_name(field.get("name")) and field["name"] not in names
@@ -438,14 +487,7 @@ def connection(spec):
                    or key == "required" and isinstance(value, bool) or key == "default" and _public_value(value, 1024)
                    or key == "options" and isinstance(value, list) and len(value) <= 32,
                    f"{path}.{key}", "expected public field metadata")
-        choices = set()
-        for j, choice in enumerate(field.get("options", [])):
-            _check(isinstance(choice, dict) and len(choice) == 2 and _help("label", choice.get("label"))
-                   and _nonempty(choice.get("value")) and _public_value(choice["value"], 100) and choice["value"] not in choices,
-                   f"{path}.options[{j}]", "invalid or duplicate choice")
-            choices.add(choice["value"])
-        if choices and "default" in field:
-            _check(field["default"] in choices, f"{path}.default", "unknown choice")
+        _check_choices(path, field)
         names.add(field["name"])
         fields.append({**field, "secret": False})
     definition = {"id": spec["id"], "label": spec["label"], "auth": auth, "fields": fields, "expose": expose}

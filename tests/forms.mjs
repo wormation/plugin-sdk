@@ -22,6 +22,15 @@ for (const d of cases.valid) {
   assert.deepEqual(form.lookups.id, d);
   assert.throws(() => f.withLookup(form, "id", d));
 }
+const shared = f.withLookup(base, "first", cases.shared);
+assert.deepEqual(shared.lookups.first, cases.shared);
+for (const connection of cases.disjointConnections) f.withLookup(shared, "second", {...cases.shared, connection});
+for (const connection of cases.overlappingConnections) {
+  assert.throws(() => f.withLookup(shared, "second", {...cases.shared, connection}));
+}
+for (const connection of cases.invalidConnections) {
+  assert.throws(() => f.withLookup(base, "first", {...cases.shared, connection}), /lookups\.first:/);
+}
 for (const change of cases.invalidOverrides) {
   assert.throws(() => f.withLookup(base, "id", {...cases.valid[0], ...change}));
 }
@@ -58,6 +67,7 @@ const fields = [
 ];
 assert.deepEqual(f.schema({ fields }), fixture.descriptor);
 for (const { input, expected } of fixture.connections) assert.deepEqual(f.connection(input), expected);
+for (const { input, expected } of fixture.oauth1) assert.deepEqual(f.connection(input), expected);
 assert.deepEqual(f.connection(fixture.tokenPath.input), fixture.tokenPath.expected);
 assert.deepEqual(f.provider(fixture.provider.input), fixture.provider.expected);
 for (const [path, fields] of fixture.reject) assert.throws(() => f.schema({ fields }), err => err.message.startsWith(path + ":"));
@@ -67,6 +77,9 @@ for (const [path, changes] of fixture.rejectConnection) {
 }
 for (const [path, changes] of fixture.rejectTokenPath) {
   assert.throws(() => f.connection({ ...fixture.tokenPath.input, ...changes }), err => err.message.startsWith(path + ":"));
+}
+for (const [path, changes] of fixture.rejectOauth1) {
+  assert.throws(() => f.connection({ ...fixture.oauth1[0].input, ...changes }), err => err.message.startsWith(path + ":"));
 }
 for (const [path, changes] of fixture.rejectProvider) {
   assert.throws(() => f.provider({ ...fixture.provider.input, ...changes }), err => err.message.startsWith(path + ":"));

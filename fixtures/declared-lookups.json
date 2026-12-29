@@ -18,6 +18,10 @@
     {"path":"/repos/{scope}/{project}/pulls/{pull}/reviews/{review}/comments","items":"","label":["/path"],"value":"/id"},
     {"path":"/{scope}/{project}/{pull}/{scope}","items":"","query":{"review":{"field":"review","optional":true}},"label":["/title"],"value":"/id"}
   ],
+  "shared": {"target":"id","connection":["paas","oauth1"],"scope":"scope","inherit":"store_code","when":{"group":["all"]},"path":"/rest/{scope}/V1/products","items":"/items","label":["/name"],"value":"/sku"},
+  "disjointConnections": ["saas",["saas","other"]],
+  "overlappingConnections": ["paas","oauth1",["saas","oauth1"]],
+  "invalidConnections": [[],["paas"],["paas","paas"],["paas",1],["paas","a-b"],["paas",["oauth1"]],["type_0","type_1","type_2","type_3","type_4","type_5","type_6","type_7","type_8","type_9","type_10","type_11","type_12","type_13","type_14","type_15","type_16"],null,1,{"paas":true}],
   "publicMap": {"publicHost":"feeds.example","path":"/catalog","items":"/data","mapValues":true,"bodyMiB":10,"label":["/title"],"value":"/id"},
   "invalidPublicOverrides": [
     {"publicHost":"127.0.0.1"}, {"publicHost":"localhost"}, {"publicHost":"user@feeds.example"},

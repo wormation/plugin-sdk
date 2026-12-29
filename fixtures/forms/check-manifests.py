@@ -17,7 +17,8 @@ def check_node(forms, manifest):
                 spec[key] = auth[key]
         for field in definition["fields"]:
             metadata = {k: v for k, v in field.items() if k != "secret"}
-            role = next((k for k in ("token", "client_id", "client_secret") if auth.get(k) == field["name"]), None)
+            role = next((k for k in ("token", "client_id", "client_secret", "consumer_key", "consumer_secret",
+                                       "token_secret", "signature_method") if auth.get(k) == field["name"]), None)
             if role:
                 spec["fields"][role] = metadata
             else:

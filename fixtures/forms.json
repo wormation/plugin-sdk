@@ -48,6 +48,40 @@
     ["credential_types.token_path",{"token_path":5}],
     ["credential_types.token_path",{"kind":"bearer"}]
   ],
+  "oauth1":[
+    {
+      "input":{"kind":"oauth1","id":"signed","label":"Signed","origin":"https://api.example.com","kinds":["shop.read"]},
+      "expected":{"credential_types":[{"id":"signed","label":"Signed","origin":"https://api.example.com","fields":[{"name":"consumer_key","label":"Consumer key","secret":false},{"name":"consumer_secret","label":"Consumer secret","secret":true},{"name":"token","label":"Access token","secret":true},{"name":"token_secret","label":"Access token secret","secret":true},{"name":"signature_method","label":"Signature method","secret":false,"default":"HMAC-SHA256","options":[{"value":"HMAC-SHA256","label":"HMAC-SHA256"}]}],"auth":{"kind":"oauth1","consumer_key":"consumer_key","consumer_secret":"consumer_secret","token":"token","token_secret":"token_secret","signature_method":"signature_method"},"expose":false}],"credential_bindings":[{"type":"signed","kinds":["shop.read"],"required":true}]}
+    },
+    {
+      "input":{"kind":"oauth1","id":"oauth1","label":"Shop integration (OAuth 1.0a)","service_url":{"label":"Shop URL","path":true},"test_path":"/rest/V1/store/storeViews","expose":true,"required":false,"fields":{"token":{"name":"access_token"},"signature_method":{"options":[{"value":"HMAC-SHA256","label":"HMAC-SHA256 (recommended)"},{"value":"HMAC-SHA1","label":"HMAC-SHA1 (older services)"}]}},"public_fields":[{"name":"store_code","label":"Store code","required":false}],"kinds":["shop.orders"]},
+      "expected":{"credential_types":[{"id":"oauth1","label":"Shop integration (OAuth 1.0a)","service_url":{"label":"Shop URL","path":true},"test_path":"/rest/V1/store/storeViews","fields":[{"name":"consumer_key","label":"Consumer key","secret":false},{"name":"consumer_secret","label":"Consumer secret","secret":true},{"name":"access_token","label":"Access token","secret":true},{"name":"token_secret","label":"Access token secret","secret":true},{"name":"signature_method","label":"Signature method","secret":false,"default":"HMAC-SHA256","options":[{"value":"HMAC-SHA256","label":"HMAC-SHA256 (recommended)"},{"value":"HMAC-SHA1","label":"HMAC-SHA1 (older services)"}]},{"name":"store_code","label":"Store code","required":false,"secret":false}],"auth":{"kind":"oauth1","consumer_key":"consumer_key","consumer_secret":"consumer_secret","token":"access_token","token_secret":"token_secret","signature_method":"signature_method"},"expose":true}],"credential_bindings":[{"type":"oauth1","kinds":["shop.orders"],"required":false}]}
+    }
+  ],
+  "rejectOauth1":[
+    ["credential_types.fields.signature_method.options[1]",{"fields":{"signature_method":{"options":[{"value":"HMAC-SHA256","label":"HMAC-SHA256 (recommended)"},{"value":"PLAINTEXT","label":"Plain"}]}}}],
+    ["credential_types.fields.signature_method.options[0]",{"fields":{"signature_method":{"options":["HMAC-SHA256"]}}}],
+    ["credential_types.fields.signature_method.options[1]",{"fields":{"signature_method":{"options":[{"value":"HMAC-SHA256","label":"HMAC-SHA256 (recommended)"},{"value":"HMAC-SHA256","label":"HMAC-SHA256 (recommended)"}]}}}],
+    ["credential_types.fields.signature_method",{"fields":{"signature_method":{"options":[]}}}],
+    ["credential_types.fields.signature_method.default",{"fields":{"signature_method":{"options":[{"value":"HMAC-SHA1","label":"HMAC-SHA1 (older services)"}]}}}],
+    ["credential_types.fields.signature_method.default",{"fields":{"signature_method":{"default":"HMAC-SHA1"}}}],
+    ["credential_types.fields.signature_method",{"fields":{"signature_method":{"default":null}}}],
+    ["credential_types.fields.signature_method",{"fields":{"signature_method":{"required":false}}}],
+    ["credential_types.fields.signature_method",{"fields":{"signature_method":{"secret":true}}}],
+    ["credential_types.fields.signature_method",{"fields":{"signature_method":null}}],
+    ["credential_types.fields.signature_method.name",{"fields":{"signature_method":{"name":"consumer_key"}}}],
+    ["credential_types.fields.token_secret.name",{"fields":{"token":{"name":"token_secret"},"token_secret":{"name":"token_secret"}}}],
+    ["credential_types.fields.token_secret.name",{"fields":{"token":{"name":"same"},"token_secret":{"name":"same"}}}],
+    ["credential_types.fields.consumer_secret",{"fields":{"consumer_secret":{"secret":false}}}],
+    ["credential_types.fields.token_secret",{"fields":{"token_secret":{"required":false}}}],
+    ["credential_types.fields.access_token",{"fields":{"access_token":{"label":"Unknown role"}}}],
+    ["credential_types.fields.signature_method",{"kind":"bearer","fields":{"signature_method":{"label":"Method"}}}],
+    ["credential_types.public_fields[0]",{"public_fields":[{"name":"signature_method","label":"Method"}]}],
+    ["credential_types.public_fields",{"public_fields":[{"name":"extra_0","label":"Extra 0"},{"name":"extra_1","label":"Extra 1"},{"name":"extra_2","label":"Extra 2"},{"name":"extra_3","label":"Extra 3"},{"name":"extra_4","label":"Extra 4"},{"name":"extra_5","label":"Extra 5"},{"name":"extra_6","label":"Extra 6"},{"name":"extra_7","label":"Extra 7"}]}],
+    ["credential_types.token_url",{"token_url":"https://api.example.com/token"}],
+    ["credential_types.scope",{"scope":"read"}],
+    ["credential_types.signature_method",{"signature_method":"HMAC-SHA1"}]
+  ],
   "provider":{
     "input":{"pin":"adobe-commerce-credentials@1.0.0#60a42d2f5a3285e70f0ea8e8614a8f8f62b143c2bafa814fc98e42ee4dbb3769","types":["paas","saas"],"kinds":["adobecommerce.api"]},
     "expected":{"requires_provider":"adobe-commerce-credentials@1.0.0#60a42d2f5a3285e70f0ea8e8614a8f8f62b143c2bafa814fc98e42ee4dbb3769","credential_bindings":[{"type":"paas","kinds":["adobecommerce.api"],"required":true},{"type":"saas","kinds":["adobecommerce.api"],"required":true}]}
