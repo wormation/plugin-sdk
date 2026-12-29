@@ -1,0 +1,12 @@
+{
+  "fields": [
+    {"name":"tab","label":"Tab","type":"string"},
+    {"name":"columns","label":"Values","type":"keyValue","widget":"columnMapping","expression":true,"templateKeyValues":true}
+  ],
+  "lookups": {
+    "columns": {
+      "path":"/book","query":{"ranges":{"a1Header":"tab"}},
+      "items":"/cells","value":"/name","label":["/name"]
+    }
+  }
+}

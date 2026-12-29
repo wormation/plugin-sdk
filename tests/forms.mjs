@@ -3,6 +3,10 @@ import { readFileSync } from "node:fs";
 import * as f from "@wormation/plugin-sdk/forms";
 
 const fixture = JSON.parse(readFileSync(new URL("../fixtures/forms.json", import.meta.url)));
+const columns = JSON.parse(readFileSync(new URL("../fixtures/column-mapping.json", import.meta.url)));
+assert.deepEqual(f.schema(columns), columns);
+columns.fields[1].expression = false;
+assert.throws(() => f.schema(columns));
 const lookups = JSON.parse(readFileSync(new URL("../fixtures/lookups.json", import.meta.url)));
 const cases = JSON.parse(readFileSync(new URL("../fixtures/declared-lookups.json", import.meta.url)));
 const base = {fields: cases.fields};

@@ -3,6 +3,15 @@ use serde_json::{Value, json};
 use wormation_plugin_sdk::forms::*;
 
 #[test]
+fn column_mapping() {
+    let mut form: Value =
+        serde_json::from_str(include_str!("../fixtures/column-mapping.json")).unwrap();
+    assert_eq!(schema(form.clone()).unwrap(), form);
+    form["fields"][1]["expression"] = json!(false);
+    assert!(schema(form).is_err());
+}
+
+#[test]
 fn declared_lookups() {
     let cases: Value =
         serde_json::from_str(include_str!("../fixtures/declared-lookups.json")).unwrap();

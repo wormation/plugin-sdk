@@ -143,7 +143,10 @@ def _validate_lookups(form):
         require(isinstance(d, dict))
         target = d.get("target", name)
         i = next((i for i, f in enumerate(fields) if f["name"] == target), None)
-        require(key(name) and i is not None and fields[i]["type"] == "string" and "lookup" not in fields[i])
+        require(key(name) and i is not None and "lookup" not in fields[i])
+        field = fields[i]
+        require(field["type"] == "string" or (field["type"] == "keyValue" and field.get("widget") == "columnMapping"
+                and field.get("expression") is True and field.get("templateKeyValues") is True))
         require(only(d, "path", "query", "search", "page", "items", "within", "label", "value", "detail",
                      "target", "connection", "when", "scope", "inherit", "publicHost", "mapValues", "bodyMiB")
                 and pointer(d.get("items")) and pointer(d.get("value")) and pointer(d.get("detail", ""))
@@ -205,6 +208,8 @@ def _validate_lookups(form):
             param(k)
             if only(v, "value"):
                 require(literal(v.get("value")))
+            elif only(v, "a1Header"):
+                parent(v.get("a1Header"))
             else:
                 require(only(v, "field", "optional") and isinstance(v.get("optional", False), bool))
                 parent(v.get("field"))

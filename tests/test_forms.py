@@ -6,6 +6,12 @@ from wormation_plugin_sdk import forms as f
 
 
 class Forms(unittest.TestCase):
+    def test_column_mapping(self):
+        form = json.loads((Path(__file__).parents[1] / "fixtures/column-mapping.json").read_text())
+        self.assertEqual(f.schema(form), form)
+        form["fields"][1]["expression"] = False
+        self.assertRaises(ValueError, f.schema, form)
+
     def test_declared_lookups(self):
         cases = json.loads((Path(__file__).parents[1] / "fixtures/declared-lookups.json").read_text())
         base = {"fields": cases["fields"]}

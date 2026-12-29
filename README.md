@@ -10,7 +10,7 @@ your plugin depends on:
 | JavaScript | [`@wormation/plugin-sdk`](https://www.npmjs.com/package/@wormation/plugin-sdk) | `npm install @wormation/plugin-sdk` |
 | Python | [`wormation-plugin-sdk`](https://pypi.org/project/wormation-plugin-sdk/) | `python -m pip install wormation-plugin-sdk` |
 
-SDK 0.11.0 adds [execution metadata](#execution-metadata) in all three languages. Both WIT contracts
+SDK 0.12.0 adds [column mapping lookups](#optional-remote-choices) in all three languages. Both WIT contracts
 are unchanged from [SDK 0.2.0](https://github.com/wormation/plugin-sdk/tree/v0.2.0).
 The default `wormation:node@0.2.0` contract (`plugin` world in `wit/node.wit`)
 works with Wormation 0.26 and later.
@@ -182,6 +182,12 @@ protocol 0.3.0 and `dependent-choices` in that kind's manifest `requires`
 on a compatible packer, server and worker. Neither WIT contract changes.
 
 ### Optional remote choices
+
+**Column mapping (SDK 0.12.0, Wormation 0.77+).** A declared lookup can target a `keyValue`
+field with `widget: "columnMapping"`, `expression: true` and
+`templateKeyValues: true`. Return unique header names in column order. A query
+parameter `{"a1Header":"tab"}` quotes the literal `tab` parent and selects
+row 1. Upgrade the packer, server, workers and editor together before use.
 
 **Public lookups (SDK 0.10.0, Wormation 0.71+).** On an unbound kind, set `publicHost`
 to a fixed manifest DNS host on every declaration. Use `items: "/data"` and

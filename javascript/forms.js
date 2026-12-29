@@ -65,7 +65,9 @@ function validateLookups(form) {
     const target = d?.target ?? name;
     const i = form.fields.findIndex(f => f.name === target);
     const field = form.fields[i];
-    require(key(name) && field?.type === "string" && !("lookup" in field));
+    require(key(name) && (field?.type === "string" || (field?.type === "keyValue" &&
+      field.widget === "columnMapping" && field.expression === true && field.templateKeyValues === true))
+      && !("lookup" in field));
     require(only(d, ["path","query","search","page","items","within","label","value","detail","target","connection","when","scope","inherit","publicHost","mapValues","bodyMiB"])
       && pointer(d.items) && pointer(d.value) && (!("detail" in d) || pointer(d.detail))
       && list(d.label, pointer) && d.label.length <= 2 && string(d.path)
@@ -119,6 +121,7 @@ function validateLookups(form) {
       for (const [k,v] of Object.entries(d.query)) {
         param(k);
         if (only(v, ["value"])) require(literal(v.value));
+        else if (only(v, ["a1Header"])) parent(v.a1Header);
         else {
           require(only(v, ["field","optional"]) && (!("optional" in v) || typeof v.optional === "boolean"));
           parent(v.field);
